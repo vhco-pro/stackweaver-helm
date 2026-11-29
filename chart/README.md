@@ -308,7 +308,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.affinity | object | `{}` |  |
 | launcher.clusterCIDRs | list | `[]` | Pod and service CIDRs job pods may not reach, IPv4 and IPv6 (the API and DNS stay open) |
 | launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
-| launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image) |
+| launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image). Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace |
 | launcher.env | object | `{}` | Extra environment variables of the launcher |
 | launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs that jobs must reach, such as an internal registry |
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |

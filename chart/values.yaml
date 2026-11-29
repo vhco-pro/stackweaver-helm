@@ -294,7 +294,8 @@ orchestrator:
 # job alone.
 launcher:
   # -- Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one
-  # launcher Deployment per engine, running each job inside its pod, from that engine's job image)
+  # launcher Deployment per engine, running each job inside its pod, from that engine's job image).
+  # Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace
   driver: kubernetes
   # -- Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable)
   network: platform

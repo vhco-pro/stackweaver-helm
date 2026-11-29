@@ -4,7 +4,9 @@
      listed, created by server-side apply (create and patch) and deleted; pod logs and the pod
      template ConfigMap are read. No exec, and no NetworkPolicy write: the chart owns the job
      namespace's policies (job-networkpolicy.yaml) and tells the launchers to leave them
-     (RUNNER_MANAGE_NETWORK_POLICY=false). */}}
+     (RUNNER_MANAGE_NETWORK_POLICY=false). The in-process driver never calls the Kubernetes API, so
+     under it the ServiceAccount mounts no token and the Role and RoleBinding are not rendered. */}}
+{{- $k8s := include "stackweaver.launcher.kubernetesDriver" . | eq "true" }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -12,7 +14,8 @@ metadata:
   labels:
     {{- include "stackweaver.labels" . | nindent 4 }}
     app.kubernetes.io/component: launcher
-automountServiceAccountToken: true
+automountServiceAccountToken: {{ $k8s }}
+{{- if $k8s }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -46,3 +49,4 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "stackweaver.launcher.serviceAccountName" . }}
     namespace: {{ .Release.Namespace }}
+{{- end }}
