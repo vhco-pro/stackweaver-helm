@@ -33,8 +33,10 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        - name: wait-for-postgresql
-          image: busybox:1.36
+        # Writes Zitadel's database connection as one quoted connection string from the PostgreSQL
+        # Secret, and creates Zitadel's database when it is missing (files/zitadel-database-config.sh).
+        - name: database-config
+          image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
           securityContext:
             readOnlyRootFilesystem: true
           resources:
@@ -42,17 +44,35 @@ spec:
               cpu: 10m
               memory: 16Mi
             limits:
-              cpu: 50m
-              memory: 32Mi
+              cpu: 100m
+              memory: 64Mi
           command:
             - sh
-            - -c
-            - |
-              until nc -z {{ include "stackweaver.postgresql.host" . }} {{ include "stackweaver.postgresql.port" . }}; do
-                echo "Waiting for PostgreSQL at {{ include "stackweaver.postgresql.host" . }}:{{ include "stackweaver.postgresql.port" . }}..."
-                sleep 2
-              done
-              echo "PostgreSQL is reachable."
+            - /etc/zitadel/database-config.sh
+          env:
+            - name: PGHOST
+              value: {{ include "stackweaver.postgresql.host" . | quote }}
+            - name: PGPORT
+              value: {{ include "stackweaver.postgresql.port" . | quote }}
+            - name: PGUSER
+              value: {{ include "stackweaver.postgresql.username" . | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "stackweaver.secrets.postgresql" . }}
+                  key: {{ .Values.secrets.postgresql.keys.password }}
+            - name: PGSSLMODE
+              value: {{ include "stackweaver.postgresql.sslmode" . | quote }}
+            - name: ZITADEL_DATABASE
+              value: zitadel
+            - name: ZITADEL_DB_CONFIG
+              value: /zitadel-db/database.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /etc/zitadel
+              readOnly: true
+            - name: zitadel-db
+              mountPath: /zitadel-db
       containers:
         - name: zitadel
           image: "{{ .Values.zitadel.image.repository }}:{{ .Values.zitadel.image.tag }}"
@@ -62,6 +82,8 @@ spec:
             - start-from-init
             - --config
             - /etc/zitadel/defaults.yaml
+            - --config
+            - /zitadel-db/database.yaml
             - --steps
             - /etc/zitadel/init-steps.yaml
             - --masterkey
@@ -78,25 +100,12 @@ spec:
                 secretKeyRef:
                   name: {{ include "stackweaver.secrets.zitadel" . }}
                   key: {{ .Values.secrets.zitadel.keys.masterkey }}
-            # Override DB password placeholders from configmap
-            - name: ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.postgresql" . }}
-                  key: {{ .Values.secrets.postgresql.keys.password }}
-            - name: ZITADEL_DATABASE_POSTGRES_USER_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.postgresql" . }}
-                  key: {{ .Values.secrets.postgresql.keys.password }}
             # Override the first instance admin password from init-steps
             - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: {{ include "stackweaver.secrets.zitadel" . }}
                   key: {{ .Values.secrets.zitadel.keys.adminPassword }}
-            - name: ZITADEL_DATABASE_POSTGRES_HOST
-              value: {{ include "stackweaver.postgresql.host" . | quote }}
             - name: ZITADEL_LOGIN_UI_BASE_URL
               value: {{ include "stackweaver.loginUI.baseURL" . | quote }}
             - name: ZITADEL_LOGIN_UI_ORIGIN
@@ -104,6 +113,9 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/zitadel
+              readOnly: true
+            - name: zitadel-db
+              mountPath: /zitadel-db
               readOnly: true
             - name: pat
               mountPath: /pat
@@ -266,6 +278,11 @@ spec:
         - name: config
           configMap:
             name: {{ include "stackweaver.fullname" . }}-zitadel-config
+        # Holds the database connection file, password included, in memory only.
+        - name: zitadel-db
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
         - name: pat
           emptyDir: {}
         - name: tmp

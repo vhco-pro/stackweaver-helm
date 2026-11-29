@@ -24,19 +24,8 @@ data:
         Hostname:
           Enabled: true
 
-    Database:
-      Postgres:
-        Host: {{ include "stackweaver.postgresql.host" . }}
-        Port: {{ include "stackweaver.postgresql.port" . }}
-        Database: zitadel
-        Admin:
-          Username: {{ include "stackweaver.postgresql.username" . }}
-          SSL:
-            Mode: {{ include "stackweaver.postgresql.sslmode" . }}
-        User:
-          Username: {{ include "stackweaver.postgresql.username" . }}
-          SSL:
-            Mode: {{ include "stackweaver.postgresql.sslmode" . }}
+    # The database connection (Database.Postgres.DSN) comes from a second configuration file the
+    # database-config init container writes from the PostgreSQL Secret, with every value quoted.
 
     # Allow Zitadel's outgoing HTTP calls (Actions V2 targets, IdP discovery)
     # to reach internal/cluster-local URLs - Zitadel → API SSO group-sync
@@ -80,6 +69,8 @@ data:
         RefreshTokenIdleExpiration: {{ .Values.zitadel.config.refreshTokenIdleExpiration | default "720h" }}
         RefreshTokenExpiration: {{ .Values.zitadel.config.refreshTokenExpiration | default "2160h" }}
 
+  database-config.sh: |
+{{ .Files.Get "files/zitadel-database-config.sh" | indent 4 }}
   init-steps.yaml: |
     FirstInstance:
       Skip: false
