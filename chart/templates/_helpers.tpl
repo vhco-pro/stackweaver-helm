@@ -592,6 +592,17 @@ rewrite ^{{ $site.basePath }}(/.*)$ $1 last;
 {{- printf "%s-launcher" (include "stackweaver.fullname" .) }}
 {{- end }}
 
+{{/* "true" when the launchers place jobs through the Kubernetes driver, "" for the in-process
+     driver. Only the Kubernetes driver calls the Kubernetes API, so only it gets the launcher
+     ServiceAccount's token and Role. Any other launcher.driver fails the render. */}}
+{{- define "stackweaver.launcher.kubernetesDriver" -}}
+{{- $d := .Values.launcher.driver }}
+{{- if not (has $d (list "kubernetes" "inprocess")) }}
+{{- fail (printf "launcher.driver=%q is not supported by this chart: use kubernetes or inprocess" (toString $d)) }}
+{{- end }}
+{{- if eq $d "kubernetes" }}true{{ end }}
+{{- end }}
+
 {{/* The namespace job pods run in: launcher.jobNamespace, else the release's. */}}
 {{- define "stackweaver.launcher.jobNamespace" -}}
 {{- .Values.launcher.jobNamespace | default .Release.Namespace }}
@@ -870,6 +881,7 @@ spec:
     spec:
       {{- include "stackweaver.imagePullSecrets" $root | nindent 6 }}
       serviceAccountName: {{ include "stackweaver.launcher.serviceAccountName" $root }}
+      automountServiceAccountToken: {{ include "stackweaver.launcher.kubernetesDriver" $root | eq "true" }}
       # Outlasts the launcher's drain, so a rollout lets its jobs finish (launcher.terminationGracePeriodSeconds).
       terminationGracePeriodSeconds: {{ $root.Values.launcher.terminationGracePeriodSeconds }}
       securityContext:
