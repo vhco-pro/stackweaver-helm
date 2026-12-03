@@ -505,8 +505,13 @@ garage:
     size: 10Gi
     # -- Garage PVC storage class
     storageClass: ""
-    # -- Use a pre-existing PVC instead of provisioning one
+    # -- Use a pre-existing PVC for the object data instead of provisioning one. Requires
+    # `existingMetaClaim`
     existingClaim: ""
+    # -- Pre-existing PVC for Garage's metadata: the buckets, the keys and the index of every
+    # object. Required with `existingClaim`, and must be a different claim. On a release that already
+    # uses `existingClaim` alone, copy the metadata out of the running pod before you set it
+    existingMetaClaim: ""
     # -- Bind the new PVC to a specific pre-existing PV
     volumeName: ""
   resources:

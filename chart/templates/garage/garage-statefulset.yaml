@@ -1,4 +1,5 @@
 {{- if .Values.garage.enabled }}
+{{- include "stackweaver.garage.validateClaims" . }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -255,7 +256,8 @@ spec:
           persistentVolumeClaim:
             claimName: {{ .Values.garage.storage.existingClaim }}
         - name: meta
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: {{ .Values.garage.storage.existingMetaClaim }}
   {{- else }}
   volumeClaimTemplates:
     - metadata:

@@ -284,7 +284,8 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | garage.resources.limits.memory | string | `"512Mi"` |  |
 | garage.resources.requests.cpu | string | `"100m"` |  |
 | garage.resources.requests.memory | string | `"256Mi"` |  |
-| garage.storage.existingClaim | string | `""` | Use a pre-existing PVC instead of provisioning one |
+| garage.storage.existingClaim | string | `""` | Use a pre-existing PVC for the object data instead of provisioning one. Requires `existingMetaClaim` |
+| garage.storage.existingMetaClaim | string | `""` | Pre-existing PVC for Garage's metadata: the buckets, the keys and the index of every object. Required with `existingClaim`, and must be a different claim. On a release that already uses `existingClaim` alone, copy the metadata out of the running pod before you set it |
 | garage.storage.size | string | `"10Gi"` | Garage PVC size. Also becomes the capacity the node advertises in the cluster layout, which is assigned once on a fresh cluster; changing it later does not resize an existing layout. |
 | garage.storage.storageClass | string | `""` | Garage PVC storage class |
 | garage.storage.volumeName | string | `""` | Bind the new PVC to a specific pre-existing PV |
