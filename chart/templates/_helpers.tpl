@@ -158,6 +158,26 @@ Storage endpoint, auto-resolve for bundled Garage, use values for external.
 {{- end }}
 
 {{/*
+Garage keeps the bucket list, the keys and the index of every object in its metadata directory, so
+the metadata needs a claim as much as the object data does. Both claims are the operator's or both
+are the chart's: a StatefulSet cannot gain a volumeClaimTemplate on upgrade. Refusing the render
+also leaves the running pod, and any metadata only it holds, untouched.
+*/}}
+{{- define "stackweaver.garage.validateClaims" -}}
+{{- $data := .Values.garage.storage.existingClaim -}}
+{{- $meta := .Values.garage.storage.existingMetaClaim -}}
+{{- if and $data (not $meta) -}}
+{{- fail "garage.storage.existingClaim also needs garage.storage.existingMetaClaim, a second claim for Garage's metadata. If this release already runs with existingClaim, its metadata is only in the running Garage pod: do not restart that pod, and copy the metadata to the new claim first. See 'Upgrading with an existing Garage claim' in the Kubernetes guide" -}}
+{{- end -}}
+{{- if and $meta (not $data) -}}
+{{- fail "garage.storage.existingMetaClaim also needs garage.storage.existingClaim. Leave both empty to let the chart provision the claims" -}}
+{{- end -}}
+{{- if and $data (eq $data $meta) -}}
+{{- fail "garage.storage.existingClaim and garage.storage.existingMetaClaim must name different claims" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Garage layout capacity in bytes, derived from the PVC size so the capacity the node advertises
 cannot drift from the disk it actually has. Accepts the Kubernetes quantity suffixes (Ki/Mi/Gi/Ti
 and K/M/G/T); a bare number is treated as bytes.
