@@ -145,7 +145,7 @@ spec:
         # After provisioning it idles so the pod stays Running.
         - name: zitadel-init
           image: "{{ .Values.zitadel.init.image.repository }}:{{ .Values.zitadel.init.image.tag }}"
-          imagePullPolicy: {{ .Values.zitadel.init.image.pullPolicy }}
+          imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.zitadel.init.image }}
           securityContext:
             readOnlyRootFilesystem: true
           env:
