@@ -237,12 +237,19 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.githubApp.clientId | string | `""` | GitHub App OAuth client ID (non-secret, "Client ID" on the App's settings page). Connecting an installation asks the person to authorize the App and needs it, together with the client secret in secrets.githubApp. |
 | api.githubApp.id | string | `""` | GitHub App ID (non-secret) |
 | api.githubApp.name | string | `""` | GitHub App slug/name (non-secret) |
-| api.image.pullPolicy | string | `"IfNotPresent"` |  |
+| api.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | api.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-api"` | API image repository |
 | api.image.tag | string | `"latest"` | API image tag |
+| api.livenessProbe.failureThreshold | int | `3` | Failed liveness checks before the container is restarted |
+| api.livenessProbe.periodSeconds | int | `20` | Seconds between liveness checks of `/livez` |
+| api.livenessProbe.timeoutSeconds | int | `5` | Seconds each liveness check may take |
 | api.nodeSelector | object | `{}` |  |
 | api.podAnnotations | object | `{}` |  |
 | api.port | int | `8022` | API listen port |
+| api.progressDeadlineSeconds | string | `""` | Deployment progress deadline in seconds; empty uses the startup budget plus 300 (1200 by default) |
+| api.readinessProbe.failureThreshold | int | `3` | Failed readiness checks before the pod leaves its Service |
+| api.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (Postgres through the API's own pool) |
+| api.readinessProbe.timeoutSeconds | int | `5` | Seconds each readiness check may take |
 | api.replicas | int | `1` | API replica count |
 | api.resources.limits.cpu | string | `"500m"` |  |
 | api.resources.limits.memory | string | `"512Mi"` |  |
@@ -254,6 +261,9 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.session.idleTimeout | string | `"1h"` | Sign a browser out after this long without user activity (NIST SP 800-63B-4, AAL2). |
 | api.session.livenessInterval | string | `"5m"` | How often a session is checked against Zitadel, so a user or organisation deactivated there, or a session ended there, is signed out here within this interval. |
 | api.session.maxLifetime | string | `"12h"` | Sign a browser out this long after sign-in, whatever its activity. |
+| api.startupProbe.failureThreshold | int | `90` | Failed startup checks before the container is restarted (budget = this * periodSeconds) |
+| api.startupProbe.periodSeconds | int | `10` | Seconds between startup checks of `/livez` |
+| api.startupProbe.timeoutSeconds | int | `5` | Seconds each startup check may take |
 | api.tolerations | list | `[]` |  |
 | api.trustedProxies | string | `"10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"` | Proxy CIDRs the API trusts for `X-Forwarded-For` client-IP attribution (comma-separated). Behind an ingress the API's direct peer is the ingress pod, so without this every request shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment) and all per-IP security keying collapses to a single key. The RFC1918 default trusts any in-cluster proxy - convenient and correct for typical clusters, but any in-cluster workload could spoof X-Forwarded-For; to harden, set this to your ingress controller's pod CIDR, or to "" to trust no proxies (client IP = direct peer, restoring the shared-bucket behavior). |
 | customCA.cert | string | `""` | Inline PEM-encoded CA cert(s); the chart creates a ConfigMap from this |
@@ -262,7 +272,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | customCA.key | string | `"ca.crt"` | Key within the Secret/ConfigMap holding the PEM cert(s) |
 | frontend.affinity | object | `{}` |  |
 | frontend.env | object | `{}` |  |
-| frontend.image.pullPolicy | string | `"IfNotPresent"` |  |
+| frontend.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | frontend.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-frontend"` | Frontend image repository |
 | frontend.image.tag | string | `"latest"` | Frontend image tag |
 | frontend.nodeSelector | object | `{}` |  |
@@ -315,7 +325,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |
 | launcher.hostedGroup | string | `""` | Placement group the hosted launchers serve (`default` when empty) |
 | launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network (the SaaS setting) |
-| launcher.image.pullPolicy | string | `"IfNotPresent"` |  |
+| launcher.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | launcher.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-launcher"` | Launcher image repository |
 | launcher.image.tag | string | `"latest"` | Launcher image tag |
 | launcher.inprocess.ansible | object | `{}` | Overrides of the in-process Ansible launcher Deployment |
@@ -349,7 +359,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | orchestrator.env | object | `{}` |  |
 | orchestrator.githubApp.id | string | `""` |  |
 | orchestrator.githubApp.name | string | `""` |  |
-| orchestrator.image.pullPolicy | string | `"IfNotPresent"` |  |
+| orchestrator.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | orchestrator.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-orchestrator"` | Orchestrator image repository |
 | orchestrator.image.tag | string | `"latest"` | Orchestrator image tag |
 | orchestrator.nodeSelector | object | `{}` |  |
@@ -418,7 +428,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | secrets.zitadel.keys.webhookComplementTokenKey | string | `"webhook-complement-token-key"` |  |
 | secrets.zitadel.keys.webhookIdpSyncKey | string | `"webhook-idp-sync-key"` |  |
 | secrets.zitadel.secretName | string | `""` | External Zitadel secret name; empty auto-generates masterkey + admin password |
-| secretsInit.image.pullPolicy | string | `"IfNotPresent"` | Secrets-init image pull policy |
+| secretsInit.image.pullPolicy | string | `""` | Secrets-init image pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | secretsInit.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-secrets-init"` | Secrets-init image repository |
 | secretsInit.image.tag | string | `"latest"` | Secrets-init image tag |
 | serviceAccount.annotations | object | `{}` |  |
@@ -463,7 +473,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | zitadel.image.repository | string | `"ghcr.io/zitadel/zitadel"` |  |
 | zitadel.image.tag | string | `"latest"` |  |
 | zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email for the initial Zitadel admin account (first install only) |
-| zitadel.init.image.pullPolicy | string | `"IfNotPresent"` |  |
+| zitadel.init.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | zitadel.init.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-zitadel-init"` |  |
 | zitadel.init.image.tag | string | `"latest"` |  |
 | zitadel.init.resources.limits.cpu | string | `"200m"` |  |

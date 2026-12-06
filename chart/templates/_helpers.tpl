@@ -58,6 +58,21 @@ Service account name.
 {{- end }}
 
 {{/*
+The pull policy of one of Stackweaver's own images, given its image values (tag, pullPolicy): an
+explicit pullPolicy wins; otherwise `Always` for the `latest` tag, so a moved tag runs its current
+image, and `IfNotPresent` for any other tag.
+*/}}
+{{- define "stackweaver.imagePullPolicy" -}}
+{{- if .pullPolicy -}}
+{{- .pullPolicy -}}
+{{- else if eq (toString .tag) "latest" -}}
+Always
+{{- else -}}
+IfNotPresent
+{{- end -}}
+{{- end }}
+
+{{/*
 Image pull secrets as YAML.
 */}}
 {{- define "stackweaver.imagePullSecrets" -}}
@@ -647,7 +662,9 @@ old resources or affinity replaces the launcher's.
 {{- $jobImages := dict
       "opentofu" (merge (pick $ri "repository" "tag") (deepCopy $l.jobImages.opentofu))
       "ansible" (merge (pick $ai "repository" "tag") (deepCopy $l.jobImages.ansible)) -}}
-{{- $image := merge (dict "pullPolicy" ($ri.pullPolicy | default $ai.pullPolicy | default $l.image.pullPolicy)) (deepCopy $l.image) -}}
+{{- $image := deepCopy $l.image -}}
+{{- $_ := set $image "pullPolicy" ($ri.pullPolicy | default $ai.pullPolicy | default $l.image.pullPolicy) -}}
+{{- $_ = set $image "pullPolicy" (include "stackweaver.imagePullPolicy" $image) -}}
 {{- $replicas := max ($l.replicas | int) ($r.replicas | default 0 | int) ($a.replicas | default 0 | int) -}}
 {{- $jobs := $l.maxConcurrentJobs | int -}}
 {{- if or (hasKey $r "maxConcurrentJobs") (hasKey $a "maxConcurrentJobs") }}

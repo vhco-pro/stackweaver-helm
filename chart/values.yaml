@@ -169,11 +169,39 @@ api:
     repository: ghcr.io/vhco-pro/stackweaver-api
     # -- API image tag
     tag: latest
-    pullPolicy: IfNotPresent
+    # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+    pullPolicy: ""
   # -- API replica count
   replicas: 1
   # -- API listen port
   port: 8022
+  # The startup probe holds liveness and readiness off while the API starts and migrates. Its
+  # budget is failureThreshold * periodSeconds (15 minutes by default) and covers the whole start;
+  # the effective window can be up to one period shorter. An API still starting when it runs out
+  # is restarted, so widen it for very large installs.
+  startupProbe:
+    # -- Seconds between startup checks of `/livez`
+    periodSeconds: 10
+    # -- Seconds each startup check may take
+    timeoutSeconds: 5
+    # -- Failed startup checks before the container is restarted (budget = this * periodSeconds)
+    failureThreshold: 90
+  livenessProbe:
+    # -- Seconds between liveness checks of `/livez`
+    periodSeconds: 20
+    # -- Seconds each liveness check may take
+    timeoutSeconds: 5
+    # -- Failed liveness checks before the container is restarted
+    failureThreshold: 3
+  readinessProbe:
+    # -- Seconds between readiness checks of `/readyz` (Postgres through the API's own pool)
+    periodSeconds: 10
+    # -- Seconds each readiness check may take
+    timeoutSeconds: 5
+    # -- Failed readiness checks before the pod leaves its Service
+    failureThreshold: 3
+  # -- Deployment progress deadline in seconds; empty uses the startup budget plus 300 (1200 by default)
+  progressDeadlineSeconds: ""
   server:
     host: "0.0.0.0"
     readTimeout: "30s"
@@ -245,7 +273,8 @@ frontend:
     repository: ghcr.io/vhco-pro/stackweaver-frontend
     # -- Frontend image tag
     tag: latest
-    pullPolicy: IfNotPresent
+    # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+    pullPolicy: ""
   # -- Frontend replica count
   replicas: 1
   # -- Frontend listen port
@@ -269,7 +298,8 @@ orchestrator:
     repository: ghcr.io/vhco-pro/stackweaver-orchestrator
     # -- Orchestrator image tag
     tag: latest
-    pullPolicy: IfNotPresent
+    # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+    pullPolicy: ""
   # -- Orchestrator replica count
   replicas: 1
   resources:
@@ -332,7 +362,8 @@ launcher:
     repository: ghcr.io/vhco-pro/stackweaver-launcher
     # -- Launcher image tag
     tag: latest
-    pullPolicy: IfNotPresent
+    # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+    pullPolicy: ""
   # -- Launcher replica count
   replicas: 1
   # -- Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own
@@ -398,8 +429,8 @@ secretsInit:
     repository: ghcr.io/vhco-pro/stackweaver-secrets-init
     # -- Secrets-init image tag
     tag: latest
-    # -- Secrets-init image pull policy
-    pullPolicy: IfNotPresent
+    # -- Secrets-init image pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+    pullPolicy: ""
 
 # ── Storage ───────────────────────────────────────────────────────────────────
 # All data (state, configs, registry, logs, ansible artifacts) is stored in a
@@ -552,7 +583,8 @@ zitadel:
     image:
       repository: ghcr.io/vhco-pro/stackweaver-zitadel-init
       tag: latest
-      pullPolicy: IfNotPresent
+      # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
+      pullPolicy: ""
     # Email address for the initial Zitadel admin account.
     # Written to the zitadel secret under "admin-username" so operators can discover it
     # without reading the docs. Only effective on first install, changing after

@@ -59,7 +59,7 @@ spec:
       containers:
         - name: frontend
           image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag }}"
-          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.frontend.image }}
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false  # AUD-063
