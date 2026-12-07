@@ -324,6 +324,12 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs that jobs must reach, such as an internal registry |
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |
 | launcher.hostedGroup | string | `""` | Placement group the hosted launchers serve (`default` when empty) |
+| launcher.hostedIdentity.enabled | bool | `false` | Offer the hosted identity binding |
+| launcher.hostedIdentity.mechanism | string | `"azure-workload-identity"` | `azure-workload-identity`, `aws-irsa`, `aws-pod-identity` or `gcp-workload-identity` |
+| launcher.hostedIdentity.name | string | `"hosted-workload-identity"` | The binding's name organizations see; changing it gives the binding a new ID, so clear its selections first. Rendering fails when it is empty or whitespace-only and `enabled` is true |
+| launcher.hostedIdentity.serviceAccount.annotations | object | `{}` | Its annotations, such as `azure.workload.identity/client-id` (required for Azure) |
+| launcher.hostedIdentity.serviceAccount.create | bool | `true` | Create the ServiceAccount in the job namespace; false when it is declared elsewhere |
+| launcher.hostedIdentity.serviceAccount.name | string | `"stackweaver-hosted-identity"` | The ServiceAccount hosted job pods run as when they select the binding |
 | launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network (the SaaS setting) |
 | launcher.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | launcher.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-launcher"` | Launcher image repository |

@@ -265,6 +265,20 @@ spec:
                 secretKeyRef:
                   name: {{ include "stackweaver.secrets.hosted" . }}
                   key: {{ .Values.secrets.hosted.keys.secret }}
+            {{- with .Values.launcher.hostedIdentity }}
+            {{- if .enabled }}
+            {{- include "stackweaver.launcher.hostedIdentityGuard" $ }}
+            # The identity binding hosted capacity offers every organization (#1113, D3).
+            - name: STACKWEAVER_HOSTED_IDENTITY_NAME
+              value: {{ .name | quote }}
+            - name: STACKWEAVER_HOSTED_IDENTITY_MECHANISM
+              value: {{ .mechanism | quote }}
+            - name: STACKWEAVER_HOSTED_IDENTITY_SERVICE_ACCOUNT
+              value: {{ .serviceAccount.name | quote }}
+            - name: STACKWEAVER_HOSTED_IDENTITY_ANNOTATIONS
+              value: {{ .serviceAccount.annotations | default dict | toJson | quote }}
+            {{- end }}
+            {{- end }}
             # ── Platform administration ──
             # The declared platform administrators: the explicit list, or else the bundled
             # Zitadel's bootstrap admin, whose email the API matches at sign-in. An external

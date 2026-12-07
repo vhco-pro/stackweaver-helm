@@ -627,6 +627,22 @@ rewrite ^{{ $site.basePath }}(/.*)$ $1 last;
 {{- printf "%s-launcher" (include "stackweaver.fullname" .) }}
 {{- end }}
 
+{{/* launcher.hostedIdentity needs the Kubernetes driver, which is the only one that runs a job
+     as a ServiceAccount, and is refused under strict hosted isolation, which runs every job with
+     the platform identity (#1113, D3). Its name must not be blank: the API treats an empty name as
+     no hosted binding, so an enabled chart would start without offering one (D4). */}}
+{{- define "stackweaver.launcher.hostedIdentityGuard" -}}
+{{- if not (.Values.launcher.hostedIdentity.name | default "" | toString | trim) }}
+{{- fail "launcher.hostedIdentity.name must not be empty or whitespace-only when launcher.hostedIdentity.enabled is true" }}
+{{- end }}
+{{- if .Values.launcher.hostedStrict }}
+{{- fail "launcher.hostedIdentity.enabled cannot be combined with launcher.hostedStrict: strict hosted isolation runs every job with the platform identity" }}
+{{- end }}
+{{- if ne .Values.launcher.driver "kubernetes" }}
+{{- fail (printf "launcher.hostedIdentity.enabled needs launcher.driver=kubernetes, not %q: workload identity binds a pod's ServiceAccount" .Values.launcher.driver) }}
+{{- end }}
+{{- end }}
+
 {{/* "true" when the launchers place jobs through the Kubernetes driver, "" for the in-process
      driver. Only the Kubernetes driver calls the Kubernetes API, so only it gets the launcher
      ServiceAccount's token and Role. Any other launcher.driver fails the render. */}}
