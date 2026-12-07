@@ -350,6 +350,24 @@ launcher:
   hostedGroup: ""
   # -- Refuse the in-process driver and the host-identity network (the SaaS setting)
   hostedStrict: false
+  # The one identity binding hosted capacity offers every organization, such as an Azure workload
+  # identity federated with `serviceAccount.name`. Off by default. It needs the `kubernetes`
+  # driver and is refused with `hostedStrict`.
+  hostedIdentity:
+    # -- Offer the hosted identity binding
+    enabled: false
+    # -- The binding's name organizations see; changing it gives the binding a new ID, so clear
+    # its selections first. Rendering fails when it is empty or whitespace-only and `enabled` is true
+    name: hosted-workload-identity
+    # -- `azure-workload-identity`, `aws-irsa`, `aws-pod-identity` or `gcp-workload-identity`
+    mechanism: azure-workload-identity
+    serviceAccount:
+      # -- Create the ServiceAccount in the job namespace; false when it is declared elsewhere
+      create: true
+      # -- The ServiceAccount hosted job pods run as when they select the binding
+      name: stackweaver-hosted-identity
+      # -- Its annotations, such as `azure.workload.identity/client-id` (required for Azure)
+      annotations: {}
   # -- Port of the launcher's /healthz and /readyz
   healthPort: 9090
   # -- Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain
