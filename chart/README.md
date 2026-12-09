@@ -243,6 +243,9 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.livenessProbe.failureThreshold | int | `3` | Failed liveness checks before the container is restarted |
 | api.livenessProbe.periodSeconds | int | `20` | Seconds between liveness checks of `/livez` |
 | api.livenessProbe.timeoutSeconds | int | `5` | Seconds each liveness check may take |
+| api.migrationJob.activeDeadlineSeconds | string | `""` | Seconds the migration may run; empty uses the API's startup budget. Helm's `--timeout` must be longer |
+| api.migrationJob.backoffLimit | int | `1` | Retries of a failed migration before the upgrade fails |
+| api.migrationJob.enabled | bool | `false` | Run the database migration in a pre-upgrade hook Job |
 | api.nodeSelector | object | `{}` |  |
 | api.podAnnotations | object | `{}` |  |
 | api.port | int | `8022` | API listen port |

@@ -1,0 +1,91 @@
+{{/* ── API migration Job (#1119) ─────────────────────────────────────────── */}}
+{{/* Opt-in: runs `stackweaver-api migrate --skip-unversioned` before an      */}}
+{{/* upgrade, as a Helm pre-upgrade hook and an Argo CD PreSync hook, after   */}}
+{{/* the secrets bootstrap. A failed or timed-out Job fails the upgrade or    */}}
+{{/* sync before any Deployment changes. A database without a recorded schema */}}
+{{/* version is left to the API's own start: the first upgrade onto the      */}}
+{{/* version gate uses Recreate. Argo CD runs PreSync on every full sync,     */}}
+{{/* the first included, so the Job needs a database and CA material that    */}}
+{{/* exist before the chart's own resources: rendering refuses the bundled   */}}
+{{/* PostgreSQL and a chart-managed custom CA. The API's own start still runs */}}
+{{/* the same migration under the same lock and finds nothing left.           */}}
+{{- if .Values.api.migrationJob.enabled }}
+{{- if .Values.postgresql.enabled }}
+{{- fail "api.migrationJob.enabled needs an external PostgreSQL: set postgresql.enabled=false, because Argo CD runs the Job before the bundled database exists" }}
+{{- end }}
+{{- if and .Values.customCA.cert (not .Values.customCA.existingSecret) (not .Values.customCA.existingConfigMap) }}
+{{- fail "api.migrationJob.enabled needs the custom CA in customCA.existingSecret or customCA.existingConfigMap, not customCA.cert, because Argo CD runs the Job before the chart creates its CA ConfigMap" }}
+{{- end }}
+{{- $startup := .Values.api.startupProbe }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "stackweaver.fullname" . }}-api-migrate
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "stackweaver.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "5"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.api.migrationJob.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.api.migrationJob.activeDeadlineSeconds | default (mul ($startup.failureThreshold | int) ($startup.periodSeconds | int)) }}
+  template:
+    metadata:
+      labels:
+        {{- include "stackweaver.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: api-migrate
+    spec:
+      {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
+      restartPolicy: Never
+      {{- if .Values.serviceAccount.create }}
+      {{- /* The chart's ServiceAccount does not exist yet on a first Argo CD sync, and the Job needs
+             no Kubernetes API: it runs as the namespace's default account with no token. */}}
+      automountServiceAccountToken: false
+      {{- else }}
+      serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
+      {{- end }}
+      securityContext:
+        {{- include "stackweaver.api.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "stackweaver.api.image" . }}
+          imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.api.image }}
+          # The image's entrypoint is the API binary; these are its arguments.
+          args: ["migrate", "--skip-unversioned"]
+          securityContext:
+            {{- include "stackweaver.api.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: LOG_LEVEL
+              value: info
+            {{- include "stackweaver.env.database" . | nindent 12 }}
+            {{- include "stackweaver.env.encryption" . | nindent 12 }}
+            {{- with include "stackweaver.api.envOverrides" . | trim }}{{ . | nindent 12 }}{{- end }}
+          {{- if include "stackweaver.customCA.enabled" . }}
+          volumeMounts:
+            {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      {{- if include "stackweaver.customCA.enabled" . }}
+      volumes:
+        {{- include "stackweaver.customCA.volume" . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

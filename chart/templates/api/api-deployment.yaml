@@ -27,8 +27,7 @@ spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
       securityContext:
-        runAsNonRoot: true
-        runAsUser: 1001
+        {{- include "stackweaver.api.podSecurityContext" . | nindent 8 }}
       {{- if .Values.zitadel.bundled }}
       initContainers:
         - name: wait-for-zitadel
@@ -60,16 +59,10 @@ spec:
       {{- end }}
       containers:
         - name: api
-          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          image: {{ include "stackweaver.api.image" . }}
           imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.api.image }}
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false  # AUD-063
-            capabilities:
-              drop:
-                - ALL
-            seccompProfile:
-              type: RuntimeDefault
+            {{- include "stackweaver.api.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ .Values.api.port }}
@@ -322,10 +315,7 @@ spec:
               value: {{ include "stackweaver.public.url" . | quote }}
             {{- end }}
             # ── Extra env vars (user overrides) ──
-            {{- range $key, $value := .Values.api.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- with include "stackweaver.api.envOverrides" . | trim }}{{ . | nindent 12 }}{{- end }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
