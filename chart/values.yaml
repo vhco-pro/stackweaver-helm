@@ -202,6 +202,17 @@ api:
     failureThreshold: 3
   # -- Deployment progress deadline in seconds; empty uses the startup budget plus 300 (1200 by default)
   progressDeadlineSeconds: ""
+  # A Job that migrates the database before an upgrade, as a Helm pre-upgrade and Argo CD PreSync
+  # hook. It needs an external PostgreSQL (`postgresql.enabled=false`) and, with a custom CA,
+  # `customCA.existingSecret` or `customCA.existingConfigMap`. It leaves a database without a
+  # recorded schema version to the API's own start. Upgrades through Argo CD need a full sync.
+  migrationJob:
+    # -- Run the database migration in a pre-upgrade hook Job
+    enabled: false
+    # -- Retries of a failed migration before the upgrade fails
+    backoffLimit: 1
+    # -- Seconds the migration may run; empty uses the API's startup budget. Helm's `--timeout` must be longer
+    activeDeadlineSeconds: ""
   server:
     host: "0.0.0.0"
     readTimeout: "30s"

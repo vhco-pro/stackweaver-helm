@@ -994,3 +994,35 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 {{- end }}
+
+{{/* ── API pod pieces shared by the Deployment and the migration Job ────── */}}
+
+{{/* The API image reference. */}}
+{{- define "stackweaver.api.image" -}}
+"{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+{{- end }}
+
+{{/* The API pod's security context. */}}
+{{- define "stackweaver.api.podSecurityContext" -}}
+runAsNonRoot: true
+runAsUser: 1001
+{{- end }}
+
+{{/* The API container's security context. */}}
+{{- define "stackweaver.api.containerSecurityContext" -}}
+readOnlyRootFilesystem: true
+allowPrivilegeEscalation: false  # AUD-063
+capabilities:
+  drop:
+    - ALL
+seccompProfile:
+  type: RuntimeDefault
+{{- end }}
+
+{{/* The operator's api.env overrides, last in the env list so they win. */}}
+{{- define "stackweaver.api.envOverrides" -}}
+{{- range $key, $value := .Values.api.env }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end }}
+{{- end }}
