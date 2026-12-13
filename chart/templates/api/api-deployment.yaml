@@ -1,3 +1,5 @@
+{{- include "stackweaver.tls.validate" . }}
+{{- include "stackweaver.tls.refuseOverrides" (dict "ctx" . "map" "api" "env" .Values.api.env) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -68,254 +70,7 @@ spec:
               containerPort: {{ .Values.api.port }}
               protocol: TCP
           env:
-            - name: LOG_LEVEL
-              value: info
-            # AUD-063/070: run the API in production mode so gin release-mode behaviors engage -
-            # including denying credentialed CORS to localhost origins (production uses configured
-            # origins, not localhost).
-            - name: GIN_MODE
-              value: release
-            # ── Server ──
-            - name: SERVER_HOST
-              value: {{ .Values.api.server.host | default "0.0.0.0" | quote }}
-            - name: SERVER_PORT
-              value: {{ .Values.api.port | quote }}
-            - name: SERVER_READ_TIMEOUT
-              value: {{ .Values.api.server.readTimeout | default "30s" | quote }}
-            - name: SERVER_WRITE_TIMEOUT
-              value: {{ .Values.api.server.writeTimeout | default "30s" | quote }}
-            # ── Database ──
-            {{- include "stackweaver.env.database" . | nindent 12 }}
-            # ── Redis ──
-            {{- include "stackweaver.env.redis" . | nindent 12 }}
-            # ── Zitadel ──
-            - name: ZITADEL_ISSUER
-              value: {{ include "stackweaver.zitadel.issuer" . | quote }}
-            - name: ZITADEL_INTERNAL_ADDR
-              value: {{ include "stackweaver.zitadel.internalAddr" . | quote }}
-            # Round 25 hardening (item 15): NOT optional. Required for
-            # backchannel-logout audience binding (OIDC §2.6 step 4 /
-            # Round 23 Finding 1), when missing, any Zitadel-signed
-            # logout_token from any other RP on the same instance can
-            # terminate sessions in this app. The api will refuse to
-            # construct the backchannel verifier in production when
-            # this value is empty (panic on first use).
-            - name: ZITADEL_API_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.clientId }}
-            - name: ZITADEL_API_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.clientSecret }}
-                  optional: true
-            # The login service account's token, the confidential client the API completes browser
-            # sign-in with, and its secret. NOT optional: zitadel-init writes all three, and the API
-            # refuses to start in release mode without them, so a pod created before they exist
-            # waits in CreateContainerConfigError naming the missing key and starts once it
-            # appears, instead of crash-looping.
-            - name: ZITADEL_LOGIN_SERVICE_USER_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.loginServiceUserToken }}
-            - name: ZITADEL_BFF_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.bffClientId }}
-            - name: ZITADEL_BFF_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.bffClientSecret }}
-            # ── Auth proxy config (custom login UI, replaces zitadel-login container) ──
-            - name: STACKWEAVER_NOTIFICATION_MODE
-              value: {{ .Values.api.auth.notificationMode | default "email" | quote }}
-            - name: STACKWEAVER_DEFAULT_REDIRECT_URI
-              value: {{ include "stackweaver.signInRedirectURI" . | quote }}
-            - name: STACKWEAVER_AUTO_SUBMIT_CODE
-              value: {{ .Values.api.auth.autoSubmitCode | default false | quote }}
-            # Forward the external host so Zitadel builds IdP callback URLs against
-            # the browser-reachable domain instead of the internal service name.
-            - name: CUSTOM_REQUEST_HEADERS
-              value: "x-zitadel-instance-host:{{ .Values.zitadel.config.ExternalDomain | default .Values.ingress.hosts.auth }}"
-            - name: ZITADEL_WEBHOOK_IDP_SYNC_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.webhookIdpSyncKey }}
-                  optional: true
-            - name: ZITADEL_WEBHOOK_COMPLEMENT_TOKEN_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.zitadel" . }}
-                  key: {{ .Values.secrets.zitadel.keys.webhookComplementTokenKey }}
-                  optional: true
-            # ── Encryption ──
-            {{- include "stackweaver.env.encryption" . | nindent 12 }}
-            # ── Storage ──
-            {{- include "stackweaver.env.storage" . | nindent 12 }}
-            # ── App URL (SPA's public origin, used by the auth proxy to build IdP
-            #    success/failure URLs that land on the SPA, by GitHub Setup URL
-            #    relay, and by status check links) ──
-            - name: STACKWEAVER_APP_URL
-              value: {{ include "stackweaver.app.url" . | quote }}
-            # ── The API's public origin: the OIDC discovery document's issuer and endpoints are
-            #    built from it, never from a forwarding header, and its host is trusted. A relative
-            #    API URL is served under the app origin, so it resolves against that ──
-            {{- if not (hasKey .Values.api.env "STACKWEAVER_PUBLIC_URL") }}
-            {{- $apiURL := urlParse (include "stackweaver.api.url" .) }}
-            {{- $appURL := urlParse (include "stackweaver.app.url" .) }}
-            - name: STACKWEAVER_PUBLIC_URL
-              value: {{ printf "%s://%s" ($apiURL.scheme | default $appURL.scheme) ($apiURL.host | default $appURL.host) | quote }}
-            {{- end }}
-            # ── Private registry host: the API's public host, which module sources name and a
-            #    job's registry token is minted for ──
-            {{- if not (hasKey .Values.api.env "STACKWEAVER_REGISTRY_HOST") }}
-            - name: STACKWEAVER_REGISTRY_HOST
-              value: {{ (urlParse (include "stackweaver.api.url" .)).host | quote }}
-            {{- end }}
-            # ── GitHub App ──
-            {{- if .Values.secrets.githubApp.secretName }}
-            - name: GITHUB_APP_ID
-              value: {{ .Values.api.githubApp.id | quote }}
-            - name: GITHUB_APP_NAME
-              value: {{ .Values.api.githubApp.name | quote }}
-            - name: GITHUB_APP_PRIVATE_KEY_PATH
-              value: /etc/github-app/private-key.pem
-            - name: GITHUB_WEBHOOK_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.secrets.githubApp.secretName }}
-                  key: {{ .Values.secrets.githubApp.keys.webhookSecret }}
-                  optional: true
-            # OAuth client of the App: connecting an installation asks the person to authorize
-            # the App, which confirms they can access the installation.
-            - name: GITHUB_APP_CLIENT_ID
-              value: {{ .Values.api.githubApp.clientId | quote }}
-            - name: GITHUB_APP_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.secrets.githubApp.secretName }}
-                  key: {{ .Values.secrets.githubApp.keys.clientSecret }}
-                  optional: true
-            {{- end }}
-            # ── OIDC Workload Identity ──
-            {{- if hasKey .Values.api.env "OIDC_ISSUER_URL" }}
-            {{- /* api.env sets it below and wins over oidc.issuerUrl and the public default */}}
-            {{- else if .Values.oidc.issuerUrl }}
-            - name: OIDC_ISSUER_URL
-              value: {{ .Values.oidc.issuerUrl | quote }}
-            {{- else if and .Values.ingress.enabled .Values.ingress.public.host .Values.ingress.public.oidcDiscovery }}
-            # The public Ingress serves the discovery document and JWKS, so the issuer is its origin.
-            - name: OIDC_ISSUER_URL
-              value: {{ include "stackweaver.public.url" . | quote }}
-            {{- end }}
-            - name: OIDC_SIGNING_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.oidc" . }}
-                  key: {{ .Values.secrets.oidc.keys.signingKey }}
-                  optional: true
-            # ── Browser sessions ──
-            - name: STACKWEAVER_SESSION_IDLE_TIMEOUT
-              value: {{ .Values.api.session.idleTimeout | quote }}
-            - name: STACKWEAVER_SESSION_MAX_LIFETIME
-              value: {{ .Values.api.session.maxLifetime | quote }}
-            - name: STACKWEAVER_SESSION_LIVENESS_INTERVAL
-              value: {{ .Values.api.session.livenessInterval | quote }}
-            # ── CORS ──
-            {{- if .Values.api.corsExtraOrigins }}
-            - name: CORS_EXTRA_ORIGINS
-              value: {{ .Values.api.corsExtraOrigins | quote }}
-            {{- end }}
-            # ── Client-IP attribution (#597) ──
-            # Without trusted proxies, c.ClientIP() is the ingress pod for every
-            # request: one shared per-IP rate bucket for the whole deployment and
-            # collapsed per-IP security keying. Empty value omits the env var, so
-            # the API falls back to its hardened trust-no-proxies default.
-            {{- if .Values.api.trustedProxies }}
-            - name: TRUSTED_PROXIES
-              value: {{ .Values.api.trustedProxies | quote }}
-            {{- end }}
-            # ── SSO ──
-            {{- if .Values.sso.enableOidcTeamSync }}
-            - name: ENABLE_OIDC_TEAM_SYNC
-              value: "true"
-            {{- end }}
-            {{- if .Values.sso.oidcRemoveFromNonSsoTeams }}
-            - name: OIDC_REMOVE_FROM_NON_SSO_TEAMS
-              value: "true"
-            {{- end }}
-            # ── Hosted launchers ──
-            # The secret the hosted launchers register with (#933); the API upserts it as the
-            # hosted registration key.
-            - name: STACKWEAVER_HOSTED_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "stackweaver.secrets.hosted" . }}
-                  key: {{ .Values.secrets.hosted.keys.secret }}
-            {{- with .Values.launcher.hostedIdentity }}
-            {{- if .enabled }}
-            {{- include "stackweaver.launcher.hostedIdentityGuard" $ }}
-            # The identity binding hosted capacity offers every organization (#1113, D3).
-            - name: STACKWEAVER_HOSTED_IDENTITY_NAME
-              value: {{ .name | quote }}
-            - name: STACKWEAVER_HOSTED_IDENTITY_MECHANISM
-              value: {{ .mechanism | quote }}
-            - name: STACKWEAVER_HOSTED_IDENTITY_SERVICE_ACCOUNT
-              value: {{ .serviceAccount.name | quote }}
-            - name: STACKWEAVER_HOSTED_IDENTITY_ANNOTATIONS
-              value: {{ .serviceAccount.annotations | default dict | toJson | quote }}
-            {{- end }}
-            {{- end }}
-            # ── Platform administration ──
-            # The declared platform administrators: the explicit list, or else the bundled
-            # Zitadel's bootstrap admin, whose email the API matches at sign-in. An external
-            # Zitadel has no bootstrap human the chart knows about.
-            {{- with .Values.platform.admins }}
-            - name: STACKWEAVER_PLATFORM_ADMINS
-              value: {{ join "," . | quote }}
-            {{- end }}
-            {{- if .Values.zitadel.bundled }}
-            - name: ZITADEL_ADMIN_USERNAME
-              value: {{ .Values.zitadel.init.adminUsername | quote }}
-            {{- end }}
-            {{- if and .Values.platform.organizationCreation (ne .Values.platform.organizationCreation "everyone") }}
-            - name: STACKWEAVER_ORGANIZATION_CREATION
-              value: {{ .Values.platform.organizationCreation | quote }}
-            {{- end }}
-            # ── OpenTofu binary sources ──
-            # Override for air-gapped installs that mirror OpenTofu internally.
-            {{- if .Values.tofu.releasesUrl }}
-            - name: TOFU_RELEASES_URL
-              value: {{ .Values.tofu.releasesUrl | quote }}
-            {{- end }}
-            {{- if .Values.tofu.defaultVersion }}
-            - name: TOFU_DEFAULT_VERSION
-              value: {{ .Values.tofu.defaultVersion | quote }}
-            {{- end }}
-            {{- if .Values.tofu.versionIndexUrl }}
-            - name: TOFU_VERSION_INDEX_URL
-              value: {{ .Values.tofu.versionIndexUrl | quote }}
-            {{- end }}
-            {{- if and (include "stackweaver.customCA.enabled" .) (not (hasKey .Values.api.env "STACKWEAVER_JOB_CA_FILE")) }}
-            # The install's custom CA, handed to job pods in their mirror block: a job pod mounts
-            # nothing of the chart's, so this is how it trusts an internal registry or mirror.
-            - name: STACKWEAVER_JOB_CA_FILE
-              value: /etc/ssl/certs/custom-ca.crt
-            {{- end }}
-            {{- if and .Values.ingress.enabled .Values.ingress.public.host (not (hasKey .Values.api.env "STACKWEAVER_WEBHOOK_BASE_URL")) }}
-            # ── Azure DevOps service hooks are registered on the public host, the one Azure
-            #    DevOps can reach ──
-            - name: STACKWEAVER_WEBHOOK_BASE_URL
-              value: {{ include "stackweaver.public.url" . | quote }}
-            {{- end }}
-            # ── Extra env vars (user overrides) ──
-            {{- with include "stackweaver.api.envOverrides" . | trim }}{{ . | nindent 12 }}{{- end }}
+            {{- include "stackweaver.env.merge" (dict "chart" (include "stackweaver.api.chartEnv" .) "overrides" .Values.api.env) | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -325,6 +80,7 @@ spec:
               readOnly: true
             {{- end }}
             {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+            {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" true) | nindent 12 }}
           startupProbe:
             httpGet:
               path: /livez
@@ -360,6 +116,7 @@ spec:
                 path: private-key.pem
         {{- end }}
         {{- include "stackweaver.customCA.volume" . | nindent 8 }}
+        {{- include "stackweaver.tls.volumes" (dict "ctx" . "redis" true) | nindent 8 }}
       {{- with .Values.api.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

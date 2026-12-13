@@ -1,3 +1,5 @@
+{{- include "stackweaver.tls.validate" . }}
+{{- include "stackweaver.tls.refuseOverrides" (dict "ctx" . "map" "orchestrator" "env" .Values.orchestrator.env) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,6 +28,8 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
+        # Makes the mode-0440 certificate Secrets readable by the container's user.
+        fsGroup: 1001
       containers:
         - name: orchestrator
           image: "{{ .Values.orchestrator.image.repository }}:{{ .Values.orchestrator.image.tag }}"
@@ -39,38 +43,7 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           env:
-            - name: LOG_LEVEL
-              value: info
-            # ── Database ──
-            {{- include "stackweaver.env.database" . | nindent 12 }}
-            # ── Redis ──
-            {{- include "stackweaver.env.redis" . | nindent 12 }}
-            # ── Encryption (decrypts VCS connection tokens at rest; must match the API key) ──
-            {{- include "stackweaver.env.encryption" . | nindent 12 }}
-            # ── GitHub App (for PR status checks) ──
-            {{- if .Values.secrets.githubApp.secretName }}
-            - name: GITHUB_APP_ID
-              value: {{ .Values.orchestrator.githubApp.id | quote }}
-            - name: GITHUB_APP_NAME
-              value: {{ .Values.orchestrator.githubApp.name | quote }}
-            - name: GITHUB_APP_PRIVATE_KEY_PATH
-              value: /etc/github-app/private-key.pem
-            {{- end }}
-            # ── OpenTofu binary sources ──
-            # Override for air-gapped installs that mirror OpenTofu internally.
-            {{- if .Values.tofu.releasesUrl }}
-            - name: TOFU_RELEASES_URL
-              value: {{ .Values.tofu.releasesUrl | quote }}
-            {{- end }}
-            {{- if .Values.tofu.versionIndexUrl }}
-            - name: TOFU_VERSION_INDEX_URL
-              value: {{ .Values.tofu.versionIndexUrl | quote }}
-            {{- end }}
-            # ── Extra env vars (user overrides) ──
-            {{- range $key, $value := .Values.orchestrator.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- include "stackweaver.env.merge" (dict "chart" (include "stackweaver.orchestrator.chartEnv" .) "overrides" .Values.orchestrator.env) | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -80,6 +53,7 @@ spec:
               readOnly: true
             {{- end }}
             {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+            {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" true) | nindent 12 }}
           resources:
             {{- toYaml .Values.orchestrator.resources | nindent 12 }}
       volumes:
@@ -94,6 +68,7 @@ spec:
                 path: private-key.pem
         {{- end }}
         {{- include "stackweaver.customCA.volume" . | nindent 8 }}
+        {{- include "stackweaver.tls.volumes" (dict "ctx" . "redis" true) | nindent 8 }}
       {{- with .Values.orchestrator.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

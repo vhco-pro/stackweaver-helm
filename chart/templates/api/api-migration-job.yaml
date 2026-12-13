@@ -61,20 +61,19 @@ spec:
           securityContext:
             {{- include "stackweaver.api.containerSecurityContext" . | nindent 12 }}
           env:
-            - name: LOG_LEVEL
-              value: info
-            {{- include "stackweaver.env.database" . | nindent 12 }}
-            {{- include "stackweaver.env.encryption" . | nindent 12 }}
-            {{- with include "stackweaver.api.envOverrides" . | trim }}{{ . | nindent 12 }}{{- end }}
-          {{- if include "stackweaver.customCA.enabled" . }}
+            {{- $chartEnv := printf "- name: LOG_LEVEL\n  value: info\n%s\n%s" (include "stackweaver.env.database" .) (include "stackweaver.env.encryption" .) }}
+            {{- include "stackweaver.env.merge" (dict "chart" $chartEnv "overrides" .Values.api.env) | nindent 12 }}
+          {{- $mounts := printf "%s%s" (include "stackweaver.customCA.volumeMount" .) (include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false)) | trim }}
+          {{- with $mounts }}
           volumeMounts:
-            {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+            {{- . | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
-      {{- if include "stackweaver.customCA.enabled" . }}
+      {{- $volumes := printf "%s%s" (include "stackweaver.customCA.volume" .) (include "stackweaver.tls.volumes" (dict "ctx" . "redis" false)) | trim }}
+      {{- with $volumes }}
       volumes:
-        {{- include "stackweaver.customCA.volume" . | nindent 8 }}
+        {{- . | nindent 8 }}
       {{- end }}
       {{- with .Values.api.nodeSelector }}
       nodeSelector:

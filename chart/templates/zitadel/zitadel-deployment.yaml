@@ -63,16 +63,23 @@ spec:
                   key: {{ .Values.secrets.postgresql.keys.password }}
             - name: PGSSLMODE
               value: {{ include "stackweaver.postgresql.sslmode" . | quote }}
+            {{- include "stackweaver.tls.env.libpq" . | nindent 12 }}
             - name: ZITADEL_DATABASE
               value: zitadel
             - name: ZITADEL_DB_CONFIG
               value: /zitadel-db/database.yaml
+            # Bounds the wait for PostgreSQL and the setup query, so a server that never answers
+            # or stalls fails this step with a message instead of holding it forever.
+            - name: ZITADEL_DB_WAIT
+              value: "60"
           volumeMounts:
             - name: config
               mountPath: /etc/zitadel
               readOnly: true
             - name: zitadel-db
               mountPath: /zitadel-db
+            {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+            {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false) | nindent 12 }}
       containers:
         - name: zitadel
           image: "{{ .Values.zitadel.image.repository }}:{{ .Values.zitadel.image.tag }}"
@@ -110,6 +117,13 @@ spec:
               value: {{ include "stackweaver.loginUI.baseURL" . | quote }}
             - name: ZITADEL_LOGIN_UI_ORIGIN
               value: {{ include "stackweaver.loginUI.origin" . | quote }}
+            # The database password, which the connection string the database-config step writes
+            # does not carry (platform TLS, D4); Zitadel's driver reads it from PGPASSWORD.
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "stackweaver.secrets.postgresql" . }}
+                  key: {{ .Values.secrets.postgresql.keys.password }}
           volumeMounts:
             - name: config
               mountPath: /etc/zitadel
@@ -117,6 +131,8 @@ spec:
             - name: zitadel-db
               mountPath: /zitadel-db
               readOnly: true
+            {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
+            {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false) | nindent 12 }}
             - name: pat
               mountPath: /pat
             - name: tmp
@@ -287,4 +303,6 @@ spec:
           emptyDir: {}
         - name: tmp
           emptyDir: {}
+        {{- include "stackweaver.customCA.volume" . | nindent 8 }}
+        {{- include "stackweaver.tls.volumes" (dict "ctx" . "redis" false) | nindent 8 }}
 {{- end }}
