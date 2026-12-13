@@ -179,7 +179,11 @@ The frontend reads `window.__STACKWEAVER__` from `env.js`, with fallback to Vite
 
 ## Bring Your Own Infrastructure
 
-Disable bundled dependencies and provide external connection details:
+Disable bundled dependencies and provide external connection details. External PostgreSQL and
+Redis are reached over verified TLS by default: this example trusts only the PostgreSQL server's CA
+from the `postgres-ca` Secret (key `ca.crt`) and reads the Redis password from the `redis-auth`
+Secret, which Redis TLS requires. For servers without TLS, set `postgresql.external.sslmode: disable`
+or `redis.external.tls.enabled: false`.
 
 ```yaml
 postgresql:
@@ -189,13 +193,18 @@ postgresql:
     port: 5432
     username: stackweaver
     database: stackweaver
-    sslmode: require
+    sslmode: verify-full
+    rootCertSecret: postgres-ca
 
 redis:
   enabled: false
   external:
     host: my-redis.example.com
     port: 6379
+
+secrets:
+  redis:
+    secretName: redis-auth
 
 garage:
   enabled: false
@@ -384,10 +393,12 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | postgresql.auth.database | string | `"stackweaver"` | Bundled PostgreSQL database name |
 | postgresql.auth.username | string | `"stackweaver"` | Bundled PostgreSQL username |
 | postgresql.enabled | bool | `true` | Deploy bundled PostgreSQL (`false` uses `postgresql.external`) |
+| postgresql.external.clientCertSecret | string | `""` | Secret holding `tls.crt` and `tls.key`, the client certificate presented to PostgreSQL |
 | postgresql.external.database | string | `""` | External PostgreSQL database name |
 | postgresql.external.host | string | `""` | External PostgreSQL host (when `enabled=false`) |
 | postgresql.external.port | int | `5432` | External PostgreSQL port |
-| postgresql.external.sslmode | string | `"disable"` | External PostgreSQL SSL mode |
+| postgresql.external.rootCertSecret | string | `""` | Secret holding `ca.crt`, the only CA trusted for PostgreSQL (required with `verify-ca`). Empty with `verify-full` uses each image's system roots, which hold `customCA` |
+| postgresql.external.sslmode | string | `"verify-full"` | External PostgreSQL TLS mode: `disable`, `require`, `verify-ca` or `verify-full`. `verify-full` checks the server certificate and its host name; `require` encrypts without verifying |
 | postgresql.external.username | string | `""` | External PostgreSQL username |
 | postgresql.image.repository | string | `"postgres"` |  |
 | postgresql.image.tag | string | `"17"` |  |
@@ -402,6 +413,11 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | redis.enabled | bool | `true` | Deploy bundled Redis (`false` uses `redis.external`) |
 | redis.external.host | string | `""` | External Redis host (when `enabled=false`) |
 | redis.external.port | int | `6379` | External Redis port |
+| redis.external.tls.caSecret | string | `""` | Secret holding `ca.crt`, the only CA trusted for Redis. Empty uses the system roots, which hold `customCA` |
+| redis.external.tls.clientCertSecret | string | `""` | Secret holding `tls.crt` and `tls.key`, the client certificate presented to Redis |
+| redis.external.tls.enabled | bool | `true` | Connect to external Redis over TLS, verifying its certificate. Requires `secrets.redis.secretName`; the password is passed as `REDIS_TLS_PASSWORD` |
+| redis.external.tls.serverName | string | `""` | Name the server certificate is checked against; empty uses `redis.external.host` |
+| redis.external.username | string | `""` | Redis ACL user. Requires `secrets.redis.secretName` with that user's password |
 | redis.image.repository | string | `"redis"` |  |
 | redis.image.tag | string | `"8-alpine"` |  |
 | redis.resources.limits.cpu | string | `"200m"` |  |
@@ -421,7 +437,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | secrets.postgresql.keys.password | string | `"password"` |  |
 | secrets.postgresql.secretName | string | `""` | External PostgreSQL secret name; empty auto-generates a random password |
 | secrets.redis.keys.password | string | `"password"` |  |
-| secrets.redis.secretName | string | `""` | External Redis secret name (only needed when Redis auth is enabled) |
+| secrets.redis.secretName | string | `""` | External Redis password Secret. Required with `redis.external.tls.enabled` (the default for external Redis) and with a Redis that requires a password |
 | secrets.storage.keys.accessKey | string | `"access-key"` |  |
 | secrets.storage.keys.secretKey | string | `"secret-key"` |  |
 | secrets.storage.secretName | string | `""` | External S3/storage credentials secret name; empty + bundled Garage auto-generates |
@@ -480,7 +496,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | zitadel.external.internalAddr | string | `""` | External Zitadel in-cluster address for gRPC/HTTP calls |
 | zitadel.external.issuer | string | `""` | External Zitadel public issuer URL (when `bundled=false`) |
 | zitadel.image.repository | string | `"ghcr.io/zitadel/zitadel"` |  |
-| zitadel.image.tag | string | `"latest"` |  |
+| zitadel.image.tag | string | `"v4.22.0"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
 | zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email for the initial Zitadel admin account (first install only) |
 | zitadel.init.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | zitadel.init.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-zitadel-init"` |  |

@@ -1,0 +1,33 @@
+{{/*
+The orchestrator container's environment as the chart sets it, merged with orchestrator.env one
+entry per name (stackweaver.env.merge).
+*/}}
+{{- define "stackweaver.orchestrator.chartEnv" -}}
+- name: LOG_LEVEL
+  value: info
+# ── Database ──
+{{- include "stackweaver.env.database" . | nindent 0 }}
+# ── Redis ──
+{{- include "stackweaver.env.redis" . | nindent 0 }}
+# ── Encryption (decrypts VCS connection tokens at rest; must match the API key) ──
+{{- include "stackweaver.env.encryption" . | nindent 0 }}
+# ── GitHub App (for PR status checks) ──
+{{- if .Values.secrets.githubApp.secretName }}
+- name: GITHUB_APP_ID
+  value: {{ .Values.orchestrator.githubApp.id | quote }}
+- name: GITHUB_APP_NAME
+  value: {{ .Values.orchestrator.githubApp.name | quote }}
+- name: GITHUB_APP_PRIVATE_KEY_PATH
+  value: /etc/github-app/private-key.pem
+{{- end }}
+# ── OpenTofu binary sources ──
+# Override for air-gapped installs that mirror OpenTofu internally.
+{{- if .Values.tofu.releasesUrl }}
+- name: TOFU_RELEASES_URL
+  value: {{ .Values.tofu.releasesUrl | quote }}
+{{- end }}
+{{- if .Values.tofu.versionIndexUrl }}
+- name: TOFU_VERSION_INDEX_URL
+  value: {{ .Values.tofu.versionIndexUrl | quote }}
+{{- end }}
+{{- end }}

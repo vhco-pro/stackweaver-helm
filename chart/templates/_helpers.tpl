@@ -135,7 +135,7 @@ PostgreSQL SSL mode
 {{- if .Values.postgresql.enabled }}
 {{- "disable" }}
 {{- else }}
-{{- .Values.postgresql.external.sslmode | default "disable" }}
+{{- .Values.postgresql.external.sslmode | default "verify-full" }}
 {{- end }}
 {{- end }}
 
@@ -464,6 +464,7 @@ Database env vars, shared between api, orchestrator, runner, ansible-runner.
   value: {{ include "stackweaver.postgresql.database" . | quote }}
 - name: DATABASE_SSLMODE
   value: {{ include "stackweaver.postgresql.sslmode" . | quote }}
+{{- include "stackweaver.tls.env.database" . }}
 {{- end }}
 
 {{/*
@@ -474,8 +475,34 @@ Redis env vars, shared between api, orchestrator, runner, ansible-runner.
   value: {{ include "stackweaver.redis.host" . | quote }}
 - name: REDIS_PORT
   value: {{ include "stackweaver.redis.port" . | quote }}
+{{- $tls := include "stackweaver.tls.redisOn" . }}
+{{- if and (include "stackweaver.tls.redisExternal" .) .Values.redis.external.username }}
+- name: REDIS_USERNAME
+  value: {{ .Values.redis.external.username | quote }}
+{{- end }}
+{{- if $tls }}
+{{- $r := .Values.redis.external.tls }}
+- name: REDIS_TLS
+  value: "true"
+{{- with $r.serverName }}
+- name: REDIS_TLS_SERVER_NAME
+  value: {{ . | quote }}
+{{- end }}
+{{- if $r.caSecret }}
+- name: REDIS_TLS_CA_FILE
+  value: {{ include "stackweaver.tls.redisCA" . | quote }}
+{{- end }}
+{{- if $r.clientCertSecret }}
+- name: REDIS_TLS_CERT_FILE
+  value: {{ include "stackweaver.tls.redisCert" . | quote }}
+- name: REDIS_TLS_KEY_FILE
+  value: {{ include "stackweaver.tls.redisKey" . | quote }}
+{{- end }}
+{{- end }}
 {{- if .Values.secrets.redis.secretName }}
-- name: REDIS_PASSWORD
+{{- /* With TLS on, only REDIS_TLS_PASSWORD carries the password: an older cached image reads
+       only REDIS_PASSWORD, so it never sends the credential in plain text. */}}
+- name: {{ if $tls }}REDIS_TLS_PASSWORD{{ else }}REDIS_PASSWORD{{ end }}
   valueFrom:
     secretKeyRef:
       name: {{ .Values.secrets.redis.secretName }}
@@ -1006,6 +1033,8 @@ spec:
 {{- define "stackweaver.api.podSecurityContext" -}}
 runAsNonRoot: true
 runAsUser: 1001
+# Makes the mode-0440 certificate Secrets readable by the container's user.
+fsGroup: 1001
 {{- end }}
 
 {{/* The API container's security context. */}}

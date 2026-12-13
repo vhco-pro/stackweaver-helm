@@ -93,9 +93,11 @@ secrets:
     secretName: ""
     keys:
       password: password
-  # Redis credentials (optional, only needed if Redis auth is enabled)
+  # Redis credentials: required with external Redis over TLS (the default), and whenever Redis
+  # requires a password
   redis:
-    # -- External Redis secret name (only needed when Redis auth is enabled)
+    # -- External Redis password Secret. Required with `redis.external.tls.enabled` (the default for
+    # external Redis) and with a Redis that requires a password
     secretName: ""
     keys:
       password: password
@@ -526,8 +528,14 @@ postgresql:
     username: ""
     # -- External PostgreSQL database name
     database: ""
-    # -- External PostgreSQL SSL mode
-    sslmode: disable
+    # -- External PostgreSQL TLS mode: `disable`, `require`, `verify-ca` or `verify-full`. `verify-full`
+    # checks the server certificate and its host name; `require` encrypts without verifying
+    sslmode: verify-full
+    # -- Secret holding `ca.crt`, the only CA trusted for PostgreSQL (required with `verify-ca`). Empty
+    # with `verify-full` uses each image's system roots, which hold `customCA`
+    rootCertSecret: ""
+    # -- Secret holding `tls.crt` and `tls.key`, the client certificate presented to PostgreSQL
+    clientCertSecret: ""
 # -- Redis 8 --
 redis:
   # -- Deploy bundled Redis (`false` uses `redis.external`)
@@ -547,6 +555,19 @@ redis:
     host: ""
     # -- External Redis port
     port: 6379
+    # -- Redis ACL user. Requires `secrets.redis.secretName` with that user's password
+    username: ""
+    tls:
+      # -- Connect to external Redis over TLS, verifying its certificate. Requires
+      # `secrets.redis.secretName`; the password is passed as `REDIS_TLS_PASSWORD`
+      enabled: true
+      # -- Name the server certificate is checked against; empty uses `redis.external.host`
+      serverName: ""
+      # -- Secret holding `ca.crt`, the only CA trusted for Redis. Empty uses the system roots,
+      # which hold `customCA`
+      caSecret: ""
+      # -- Secret holding `tls.crt` and `tls.key`, the client certificate presented to Redis
+      clientCertSecret: ""
 # -- Garage (bundled S3-compatible storage) --
 # Lightweight, self-hosted, S3-compatible object store. Deployed by default.
 # Set enabled=false when using AWS S3, Cloudflare R2, or another external service.
@@ -590,7 +611,9 @@ zitadel:
   bundled: true
   image:
     repository: ghcr.io/zitadel/zitadel
-    tag: latest
+    # -- Zitadel release the chart is tested with. Zitadel does not support moving to an older
+    # release: when the running Zitadel is newer, set this to its version
+    tag: v4.22.0
   resources:
     requests:
       cpu: 500m
