@@ -289,7 +289,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | frontend.image.tag | string | `"latest"` | Frontend image tag |
 | frontend.nodeSelector | object | `{}` |  |
 | frontend.podAnnotations | object | `{}` |  |
-| frontend.port | int | `8080` | Frontend listen port |
+| frontend.port | int | `8080` | The frontend Service port; the container always listens on 8080 |
 | frontend.publicSite.indexing | bool | `false` | Opt public pages into search indexing. Requires publicSite.url; default is noindex. |
 | frontend.publicSite.url | string | `""` | Operator-owned HTTPS URL, optionally including a mount path such as /stack. |
 | frontend.replicas | int | `1` | Frontend replica count |
@@ -372,6 +372,14 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.terminationGracePeriodSeconds | int | `390` | Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain before it kills it. A launcher drains: it waits up to its drain grace (`RUNNER_DRAIN_GRACE`, 5 minutes) for its jobs, stops what is left with a 60 s kill grace and deregisters, so this stays above both. Raise it when you raise `RUNNER_DRAIN_GRACE` in `launcher.env`. |
 | launcher.tolerations | list | `[]` |  |
 | nameOverride | string | `""` |  |
+| networkPolicy.apiClients | list | `[]` | Peers of in-cluster agent pool launchers and their job namespaces that call the API |
+| networkPolicy.enabled | bool | `false` | Render the platform NetworkPolicies |
+| networkPolicy.extraEgress | object | `{}` | Extra egress rules (`to` and `ports`) per component, appended as given |
+| networkPolicy.extraIngress | object | `{}` | Extra ingress rules (`from` and `ports`) per component (`frontend`, `api`, `orchestrator`, `launcher`, `postgresql`, `redis`, `garage`, `zitadel`), appended as given |
+| networkPolicy.inClusterDependencies | list | `[]` | Dependencies inside the cluster but outside the release (PostgreSQL, Redis, S3 or Zitadel): entries of `name`, `clients` (among `api`, `orchestrator`, `zitadel`, `launcher`), `to` and `ports` |
+| networkPolicy.ingressFrom | list | `[]` | Peers (NetworkPolicy `from` entries) of every ingress controller that forwards to the release, the controller of a separate public class included. Required with `ingress.enabled` |
+| networkPolicy.kubernetesAPI.cidrs | list | `[]` | The `kubernetes` Service's cluster IP and every API server endpoint address, as /32 or /128 |
+| networkPolicy.kubernetesAPI.ports | list | `[443,6443]` | TCP ports of the Kubernetes API addresses |
 | oidc.issuerUrl | string | `""` | Issuer URL for OIDC workload-identity tokens (non-secret) |
 | orchestrator.affinity | object | `{}` |  |
 | orchestrator.env | object | `{}` |  |

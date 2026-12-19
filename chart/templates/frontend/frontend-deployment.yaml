@@ -70,7 +70,7 @@ spec:
               type: RuntimeDefault
           ports:
             - name: http
-              containerPort: {{ .Values.frontend.port }}
+              containerPort: 8080
               protocol: TCP
           volumeMounts:
             - name: config-src
