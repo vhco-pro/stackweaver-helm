@@ -290,7 +290,7 @@ frontend:
     pullPolicy: ""
   # -- Frontend replica count
   replicas: 1
-  # -- Frontend listen port
+  # -- The frontend Service port; the container always listens on 8080
   port: 8080
   resources:
     requests:
@@ -444,6 +444,35 @@ launcher:
     opentofu: {}
     # -- Overrides of the in-process Ansible launcher Deployment
     ansible: {}
+
+# ── Network policies ─────────────────────────────────────────────────────────
+# With `enabled`, the chart renders a default-deny NetworkPolicy for the release's long-running pods
+# and one allow policy per component, matching the flow table in the Kubernetes guide's network
+# policy section. Rendering then refuses the in-process launcher, storage pod identity, jobs in the
+# release namespace, an external Redis without a password Secret and named user, and Redis
+# overrides in `api.env` or `orchestrator.env`. It needs `launcher.clusterCIDRs`,
+# `kubernetesAPI.cidrs` and, with `ingress.enabled`, `ingressFrom`.
+networkPolicy:
+  # -- Render the platform NetworkPolicies
+  enabled: false
+  # -- Peers (NetworkPolicy `from` entries) of every ingress controller that forwards to the release,
+  # the controller of a separate public class included. Required with `ingress.enabled`
+  ingressFrom: []
+  # -- Peers of in-cluster agent pool launchers and their job namespaces that call the API
+  apiClients: []
+  kubernetesAPI:
+    # -- The `kubernetes` Service's cluster IP and every API server endpoint address, as /32 or /128
+    cidrs: []
+    # -- TCP ports of the Kubernetes API addresses
+    ports: [443, 6443]
+  # -- Dependencies inside the cluster but outside the release (PostgreSQL, Redis, S3 or Zitadel):
+  # entries of `name`, `clients` (among `api`, `orchestrator`, `zitadel`, `launcher`), `to` and `ports`
+  inClusterDependencies: []
+  # -- Extra ingress rules (`from` and `ports`) per component (`frontend`, `api`, `orchestrator`,
+  # `launcher`, `postgresql`, `redis`, `garage`, `zitadel`), appended as given
+  extraIngress: {}
+  # -- Extra egress rules (`to` and `ports`) per component, appended as given
+  extraEgress: {}
 
 # -- Secrets bootstrap job --
 # The secrets-init hook Job creates every secret you did not supply via secrets.*.secretName.

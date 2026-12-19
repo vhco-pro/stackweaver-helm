@@ -1,0 +1,204 @@
+{{/* Platform NetworkPolicies (#1226, D1): with networkPolicy.enabled, a default-deny policy for the
+     release's long-running pods and one allow policy per rendered component, matching the flow
+     table the Kubernetes guide publishes. The hook Jobs (secrets-init, zitadel-reconcile,
+     api-migrate) carry other component labels and no policy selects them. The job namespace's
+     own policies are templates/launcher/job-networkpolicy.yaml and do not change here. */}}
+{{- if .Values.networkPolicy.enabled }}
+{{- include "stackweaver.netpol.validate" . }}
+{{- $np := .Values.networkPolicy }}
+{{- $fullname := include "stackweaver.fullname" . }}
+{{- $sel := include "stackweaver.selectorLabels" . | fromYaml }}
+{{- $longRunning := include "stackweaver.netpol.longRunning" . | fromJsonArray }}
+
+{{- /* Component peers, in the release namespace only. */}}
+{{- $peer := dict }}
+{{- range $c := concat $longRunning (list "zitadel-reconcile") }}
+{{- $_ := set $peer $c (include "stackweaver.netpol.peer" (dict "ctx" $ "component" $c) | fromJson) }}
+{{- end }}
+{{- $apiPort := .Values.api.port | int }}
+{{- $tcp := dict }}
+{{- range $p := list 53 80 443 3900 5432 6379 8080 }}
+{{- $_ := set $tcp (toString $p) (list (dict "protocol" "TCP" "port" $p)) }}
+{{- end }}
+{{- $apiPorts := list (dict "protocol" "TCP" "port" $apiPort) }}
+
+{{- /* Jobs: the launcher's job pods in the job namespace. */}}
+{{- $jobs := dict
+      "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (include "stackweaver.launcher.jobNamespace" .)))
+      "podSelector" (dict "matchLabels" (dict "stackweaver.io/managed-by" "launcher" "stackweaver.io/role" "job")) }}
+
+{{- /* DNS: kube-dns pods in any namespace. */}}
+{{- $dns := dict
+      "to" (list (dict "namespaceSelector" dict "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns"))))
+      "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53)) }}
+
+{{- /* External: everything outside each family's cluster ranges, node metadata and Azure's
+       platform address, for each family that has a range in launcher.clusterCIDRs. */}}
+{{- $v4 := list }}
+{{- $v6 := list }}
+{{- range .Values.launcher.clusterCIDRs }}
+{{- if contains ":" (toString .) }}
+{{- $v6 = append $v6 (toString .) }}
+{{- else }}
+{{- $v4 = append $v4 (toString .) }}
+{{- end }}
+{{- end }}
+{{- $externalPeers := list }}
+{{- if $v4 }}
+{{- $externalPeers = append $externalPeers (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (concat $v4 (list "169.254.0.0/16" "168.63.129.16/32")))) }}
+{{- end }}
+{{- if $v6 }}
+{{- $externalPeers = append $externalPeers (dict "ipBlock" (dict "cidr" "::/0" "except" (concat $v6 (list "fd00:ec2::/64" "fd20:ce::/64")))) }}
+{{- end }}
+{{- $external := dict "to" $externalPeers }}
+
+{{- /* Ingress: the operator's ingress controller pods; as a destination on their ports 80 and 443. */}}
+{{- $ingressFrom := $np.ingressFrom | default list }}
+{{- $toIngress := list }}
+{{- if $ingressFrom }}
+{{- $toIngress = list (dict "to" $ingressFrom "ports" (list (dict "protocol" "TCP" "port" 80) (dict "protocol" "TCP" "port" 443))) }}
+{{- end }}
+
+{{- /* KubeAPI: the operator's Kubernetes API addresses on the listed ports. */}}
+{{- $kapiPeers := list }}
+{{- range $np.kubernetesAPI.cidrs }}
+{{- $kapiPeers = append $kapiPeers (dict "ipBlock" (dict "cidr" (toString .))) }}
+{{- end }}
+{{- $kapiPorts := list }}
+{{- range $np.kubernetesAPI.ports }}
+{{- $kapiPorts = append $kapiPorts (dict "protocol" "TCP" "port" (int .)) }}
+{{- end }}
+{{- $kubeAPI := dict "to" $kapiPeers "ports" $kapiPorts }}
+
+{{- /* Which components this release renders. */}}
+{{- $rendered := list "frontend" "api" "orchestrator" "launcher" }}
+{{- if .Values.postgresql.enabled }}{{ $rendered = append $rendered "postgresql" }}{{ end }}
+{{- if .Values.redis.enabled }}{{ $rendered = append $rendered "redis" }}{{ end }}
+{{- if .Values.garage.enabled }}{{ $rendered = append $rendered "garage" }}{{ end }}
+{{- if .Values.zitadel.bundled }}{{ $rendered = append $rendered "zitadel" }}{{ end }}
+
+{{- /* The flow table, D1. */}}
+{{- $in := dict }}
+{{- $out := dict }}
+{{- range $c := $rendered }}
+{{- $_ := set $in $c list }}
+{{- $_ = set $out $c list }}
+{{- end }}
+
+{{- /* frontend */}}
+{{- if $ingressFrom }}
+{{- $_ := set $in "frontend" (list (dict "from" $ingressFrom "ports" (get $tcp "8080"))) }}
+{{- end }}
+{{- $o := list $dns }}
+{{- if .Values.zitadel.bundled }}
+{{- $o = append $o (dict "to" (list $peer.zitadel) "ports" (get $tcp "8080")) }}
+{{- end }}
+{{- $_ := set $out "frontend" $o }}
+
+{{- /* api */}}
+{{- $apiFrom := concat $ingressFrom (list $peer.launcher $jobs) ($np.apiClients | default list) }}
+{{- if .Values.zitadel.bundled }}
+{{- $apiFrom = append $apiFrom $peer.zitadel }}
+{{- end }}
+{{- $_ = set $in "api" (list (dict "from" $apiFrom "ports" $apiPorts)) }}
+{{- $o = list $dns }}
+{{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
+{{- if .Values.redis.enabled }}{{ $o = append $o (dict "to" (list $peer.redis) "ports" (get $tcp "6379")) }}{{ end }}
+{{- if .Values.garage.enabled }}{{ $o = append $o (dict "to" (list $peer.garage) "ports" (get $tcp "3900")) }}{{ end }}
+{{- if .Values.zitadel.bundled }}{{ $o = append $o (dict "to" (list $peer.zitadel) "ports" (get $tcp "8080")) }}{{ end }}
+{{- $_ = set $out "api" (concat $o $toIngress (list $external)) }}
+
+{{- /* orchestrator */}}
+{{- $o = list $dns }}
+{{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
+{{- if .Values.redis.enabled }}{{ $o = append $o (dict "to" (list $peer.redis) "ports" (get $tcp "6379")) }}{{ end }}
+{{- $_ = set $out "orchestrator" (concat $o $toIngress (list $external)) }}
+
+{{- /* launcher: its external egress is the cache promotion's upstream registries and mirrors. */}}
+{{- $_ = set $out "launcher" (concat (list $dns (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) $toIngress (list $external)) }}
+
+{{- /* bundled dependencies */}}
+{{- if .Values.postgresql.enabled }}
+{{- $from := list $peer.api $peer.orchestrator }}
+{{- if .Values.zitadel.bundled }}{{ $from = append $from $peer.zitadel }}{{ end }}
+{{- $_ = set $in "postgresql" (list (dict "from" $from "ports" (get $tcp "5432"))) }}
+{{- end }}
+{{- if .Values.redis.enabled }}
+{{- $_ = set $in "redis" (list (dict "from" (list $peer.api $peer.orchestrator) "ports" (get $tcp "6379"))) }}
+{{- end }}
+{{- if .Values.garage.enabled }}
+{{- $_ = set $in "garage" (list (dict "from" (list $peer.api) "ports" (get $tcp "3900"))) }}
+{{- end }}
+{{- if .Values.zitadel.bundled }}
+{{- $_ = set $in "zitadel" (list (dict "from" (concat $ingressFrom (list $peer.api $peer.frontend (get $peer "zitadel-reconcile"))) "ports" (get $tcp "8080"))) }}
+{{- /* Its database-config init container and Zitadel itself reach PostgreSQL; its zitadel-init
+       sidecar reaches the API and the Kubernetes API; Zitadel sends mail and calls external IdPs. */}}
+{{- $o = list $dns }}
+{{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
+{{- $o = concat $o (list (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) }}
+{{- $_ = set $out "zitadel" (concat $o $toIngress (list $external)) }}
+{{- end }}
+
+{{- /* In-cluster dependencies, one egress rule to each named client. */}}
+{{- range $d := $np.inClusterDependencies | default list }}
+{{- range $c := $d.clients }}
+{{- if hasKey $out (toString $c) }}
+{{- $_ := set $out (toString $c) (append (get $out (toString $c)) (dict "to" $d.to "ports" $d.ports)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- /* Extra rules, appended as given. */}}
+{{- range $c := $rendered }}
+{{- with (get ($np.extraIngress | default dict) $c) }}
+{{- $_ := set $in $c (concat (get $in $c) .) }}
+{{- end }}
+{{- with (get ($np.extraEgress | default dict) $c) }}
+{{- $_ := set $out $c (concat (get $out $c) .) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-default-deny
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "stackweaver.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $sel | nindent 6 }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          {{- toYaml $longRunning | nindent 10 }}
+  policyTypes: [Ingress, Egress]
+{{- range $c := $rendered }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-{{ $c }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "stackweaver.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    {{- toYaml (get $peer $c).podSelector | nindent 4 }}
+  policyTypes: [Ingress, Egress]
+  {{- with (get $in $c) }}
+  ingress:
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+  {{- with (get $out $c) }}
+  egress:
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+  egress: []
+  {{- end }}
+{{- end }}
+{{- end }}
