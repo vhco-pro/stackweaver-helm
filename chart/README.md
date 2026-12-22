@@ -285,6 +285,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | customCA.existingSecret | string | `""` | Pre-existing Secret holding the CA cert (highest priority) |
 | customCA.key | string | `"ca.crt"` | Key within the Secret/ConfigMap holding the PEM cert(s) |
 | frontend.affinity | object | `{}` |  |
+| frontend.basePath | string | `""` | Path prefix the frontend is served under, such as /stack; empty serves it at the hostname root. A clean path with no trailing slash. The reverse proxy and the sign-in callbacks must use the same prefix. |
 | frontend.env | object | `{}` |  |
 | frontend.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | frontend.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-frontend"` | Frontend image repository |
@@ -292,8 +293,6 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | frontend.nodeSelector | object | `{}` |  |
 | frontend.podAnnotations | object | `{}` |  |
 | frontend.port | int | `8080` | The frontend Service port; the container always listens on 8080 |
-| frontend.publicSite.indexing | bool | `false` | Opt public pages into search indexing. Requires publicSite.url; default is noindex. |
-| frontend.publicSite.url | string | `""` | Operator-owned HTTPS URL, optionally including a mount path such as /stack. |
 | frontend.replicas | int | `1` | Frontend replica count |
 | frontend.resources.limits.cpu | string | `"200m"` |  |
 | frontend.resources.limits.memory | string | `"256Mi"` |  |
