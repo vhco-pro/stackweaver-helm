@@ -5,6 +5,11 @@
      The chart owns these, so the launchers leave them alone (RUNNER_MANAGE_NETWORK_POLICY).
      launcher.extraJobEgress appends egress rules as given, for a destination inside the
      cluster ranges that jobs must reach (an internal registry, the cluster's own ingress). */}}
+{{- /* A job pod runs its organization's code. Without the cluster's ranges the policy would leave
+       every pod and Service open to it, so the Kubernetes driver needs them named. */}}
+{{- if and (eq (.Values.launcher.driver | toString) "kubernetes") (not .Values.launcher.clusterCIDRs) }}
+{{- fail "launcher.clusterCIDRs is required with launcher.driver=kubernetes: list every pod and Service range of the cluster, which job pods may not reach, for example --set 'launcher.clusterCIDRs={10.244.0.0/16,10.96.0.0/12}'. DNS and the API stay open to jobs, and launcher.extraJobEgress opens another destination inside the ranges. To find the ranges, see \"Find the cluster ranges\" in the Kubernetes guide" }}
+{{- end }}
 {{- $ns := include "stackweaver.launcher.jobNamespace" . }}
 {{- /* Each family's ranges go in that family's ipBlock: the API server refuses an IPv6 entry in the
        except list of 0.0.0.0/0, so a dual-stack clusterCIDRs list is split by family (as the

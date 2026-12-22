@@ -266,8 +266,14 @@ Storage region, "garage" for bundled, configurable for external.
 {{- .Values.secrets.postgresql.secretName | default (printf "%s-postgresql" (include "stackweaver.fullname" .)) }}
 {{- end }}
 
+{{/* The bundled Redis always has a password: the operator's Secret, or the one secrets-init
+     generates. An external Redis has one only when secrets.redis.secretName names it. */}}
 {{- define "stackweaver.secrets.redis" -}}
+{{- if .Values.redis.enabled }}
+{{- .Values.secrets.redis.secretName | default (printf "%s-redis" (include "stackweaver.fullname" .)) }}
+{{- else }}
 {{- .Values.secrets.redis.secretName | default "" }}
+{{- end }}
 {{- end }}
 
 {{- define "stackweaver.secrets.storage" -}}
@@ -499,14 +505,14 @@ Redis env vars, shared between api, orchestrator, runner, ansible-runner.
   value: {{ include "stackweaver.tls.redisKey" . | quote }}
 {{- end }}
 {{- end }}
-{{- if .Values.secrets.redis.secretName }}
+{{- with include "stackweaver.secrets.redis" . }}
 {{- /* With TLS on, only REDIS_TLS_PASSWORD carries the password: an older cached image reads
        only REDIS_PASSWORD, so it never sends the credential in plain text. */}}
 - name: {{ if $tls }}REDIS_TLS_PASSWORD{{ else }}REDIS_PASSWORD{{ end }}
   valueFrom:
     secretKeyRef:
-      name: {{ .Values.secrets.redis.secretName }}
-      key: {{ .Values.secrets.redis.keys.password }}
+      name: {{ . }}
+      key: {{ $.Values.secrets.redis.keys.password }}
 {{- end }}
 {{- end }}
 
@@ -612,6 +618,7 @@ path for air-gapped clusters, not just a "the Job will no-op" promise.
 {{- if not .Values.secrets.postgresql.secretName }}{{- $needed = true -}}{{- end }}
 {{- if and (not .Values.secrets.storage.secretName) (eq (.Values.storage.auth | default "credentials") "credentials") }}{{- $needed = true -}}{{- end }}
 {{- if .Values.garage.enabled }}{{- $needed = true -}}{{- end }}
+{{- if and .Values.redis.enabled (not .Values.secrets.redis.secretName) }}{{- $needed = true -}}{{- end }}
 {{- if not .Values.secrets.encryption.secretName }}{{- $needed = true -}}{{- end }}
 {{- if not .Values.secrets.zitadel.secretName }}{{- $needed = true -}}{{- end }}
 {{- if not .Values.secrets.oidc.secretName }}{{- $needed = true -}}{{- end }}

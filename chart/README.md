@@ -18,21 +18,22 @@ Deploy StackWeaver on Kubernetes with optional bundled dependencies (PostgreSQL,
 
 ## Quick Start
 
-Install with zero configuration - only domain names are required.
+Set the two domain names and the cluster's pod and Service ranges, which job pods may not reach.
 All passwords, keys, and credentials are auto-generated and preserved across upgrades.
 
 ```bash
 helm install stackweaver ./deploy/helm/stackweaver \
   --namespace stackweaver --create-namespace \
   --set ingress.hosts.app=stackweaver.example.com \
-  --set ingress.hosts.auth=auth.stackweaver.example.com
+  --set ingress.hosts.auth=auth.stackweaver.example.com \
+  --set 'launcher.clusterCIDRs={10.244.0.0/16,10.96.0.0/12}'
 ```
 
 This deploys:
 - **Core**: API, Frontend, Orchestrator, OpenTofu launcher, Ansible launcher
 - **Dependencies**: PostgreSQL 17, Redis 8, Garage, Zitadel + Login UI
 - **Networking**: Two-domain ingress with TLS
-- **Secrets**: Auto-generated for PostgreSQL, Garage storage, encryption, and Zitadel
+- **Secrets**: Auto-generated for PostgreSQL, Redis, Garage storage, encryption, and Zitadel
 
 After install, follow the post-install notes (`helm get notes stackweaver -n stackweaver`) to complete the Zitadel initialization.
 
@@ -105,17 +106,18 @@ The chart supports two modes for managing secrets.
 
 ### Auto-Generated (Default)
 
-When `secrets.<component>.secretName` is empty (the default), the chart creates Kubernetes Secrets with cryptographically random values. These secrets:
+When `secrets.<component>.secretName` is empty (the default), a bootstrap Job creates Kubernetes Secrets with cryptographically random values before the install or upgrade. These secrets:
 
-- Are preserved across `helm upgrade` (uses Helm `lookup` to check for existing values)
-- Are preserved on `helm uninstall` (annotated with `helm.sh/resource-policy: keep`)
+- Are preserved across `helm upgrade` (the Job skips a Secret that exists)
+- Are preserved on `helm uninstall` (the Job creates them, so they are not part of the release)
 - Use sensible key names (`password`, `access-key`, `secret-key`, `encryption-key`, `masterkey`, etc.)
 
-The four auto-generated secrets:
+The main auto-generated secrets:
 
 | Secret Name | Keys | Description |
 |---|---|---|
 | `<release>-postgresql` | `password` | Random 24-character password |
+| `<release>-redis` | `password` | Random 32-character password of the bundled Redis |
 | `<release>-storage` | `access-key`, `secret-key` | Garage-format key ID (`GK…`) + random 64-char secret |
 | `<release>-encryption` | `encryption-key` | 64-character hex key |
 | `<release>-zitadel` | `masterkey`, `admin-password`, plus 6 placeholder keys | 32-char masterkey, complex password |
@@ -329,7 +331,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | ingress.tls.enabled | bool | `true` | Enable TLS on both Ingress resources |
 | ingress.tls.secretName | string | `"stackweaver-tls"` | TLS secret for the app domain |
 | launcher.affinity | object | `{}` |  |
-| launcher.clusterCIDRs | list | `[]` | Pod and service CIDRs job pods may not reach, IPv4 and IPv6 (the API and DNS stay open) |
+| launcher.clusterCIDRs | list | `[]` | Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]` |
 | launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
 | launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image). Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace |
 | launcher.env | object | `{}` | Extra environment variables of the launcher |
@@ -445,7 +447,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | secrets.postgresql.keys.password | string | `"password"` |  |
 | secrets.postgresql.secretName | string | `""` | External PostgreSQL secret name; empty auto-generates a random password |
 | secrets.redis.keys.password | string | `"password"` |  |
-| secrets.redis.secretName | string | `""` | External Redis password Secret. Required with `redis.external.tls.enabled` (the default for external Redis) and with a Redis that requires a password |
+| secrets.redis.secretName | string | `""` | Redis password Secret. Empty auto-generates one for the bundled Redis. Required with `redis.external.tls.enabled` (the default for external Redis) and with an external Redis that requires a password |
 | secrets.storage.keys.accessKey | string | `"access-key"` |  |
 | secrets.storage.keys.secretKey | string | `"secret-key"` |  |
 | secrets.storage.secretName | string | `""` | External S3/storage credentials secret name; empty + bundled Garage auto-generates |

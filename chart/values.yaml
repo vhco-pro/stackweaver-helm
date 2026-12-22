@@ -93,11 +93,13 @@ secrets:
     secretName: ""
     keys:
       password: password
-  # Redis credentials: required with external Redis over TLS (the default), and whenever Redis
-  # requires a password
+  # Redis credentials
+  # The bundled Redis always requires a password: auto-generates a random 32-char one when
+  # secretName is empty. An external Redis over TLS (the default) requires secretName.
   redis:
-    # -- External Redis password Secret. Required with `redis.external.tls.enabled` (the default for
-    # external Redis) and with a Redis that requires a password
+    # -- Redis password Secret. Empty auto-generates one for the bundled Redis. Required with
+    # `redis.external.tls.enabled` (the default for external Redis) and with an external Redis that
+    # requires a password
     secretName: ""
     keys:
       password: password
@@ -346,7 +348,8 @@ launcher:
   jobNamespace: ""
   # -- Create `jobNamespace`, enforcing the restricted Pod Security Standard
   createJobNamespace: false
-  # -- Pod and service CIDRs job pods may not reach, IPv4 and IPv6 (the API and DNS stay open)
+  # -- Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API
+  # and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]`
   clusterCIDRs: []
   # -- Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a
   # destination inside clusterCIDRs that jobs must reach, such as an internal registry
