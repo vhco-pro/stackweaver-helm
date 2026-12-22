@@ -80,7 +80,8 @@ render from each consumer; the external values of a bundled service are not chec
 {{/*
 Refuses the environment overrides that switch encryption or choose what it trusts, which the
 chart values set (owner decisions of 2026-12-03 and 2026-12-04), and REDIS_PASSWORD while external
-Redis TLS is on. Takes a dict: ctx (the root context), map (api or orchestrator), env (the map).
+Redis TLS is on, and REDIS_HOST and REDIS_PASSWORD with the bundled Redis, whose password belongs to
+it alone and is read from one Secret on both sides. Takes a dict: ctx (the root context), map (api or orchestrator), env (the map).
 */}}
 {{- define "stackweaver.tls.refuseOverrides" -}}
 {{- $ctx := .ctx }}
@@ -90,6 +91,12 @@ Redis TLS is on. Takes a dict: ctx (the root context), map (api or orchestrator)
 {{- end }}
 {{- if and (eq $name "REDIS_PASSWORD") (include "stackweaver.tls.redisOn" $ctx) }}
 {{- fail (printf "%s.env.REDIS_PASSWORD is not allowed while redis.external.tls.enabled is true: the chart passes the password from secrets.redis.secretName as REDIS_TLS_PASSWORD" $.map) }}
+{{- end }}
+{{- if and (eq $name "REDIS_HOST") $ctx.Values.redis.enabled }}
+{{- fail (printf "%s.env.REDIS_HOST is not allowed with the bundled Redis: for a Redis of your own, set redis.enabled=false and redis.external.host" $.map) }}
+{{- end }}
+{{- if and (eq $name "REDIS_PASSWORD") $ctx.Values.redis.enabled }}
+{{- fail (printf "%s.env.REDIS_PASSWORD is not allowed with the bundled Redis: put the password in a Secret and name it in secrets.redis.secretName" $.map) }}
 {{- end }}
 {{- end }}
 {{- end }}
