@@ -334,7 +334,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
 | launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image). Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace |
 | launcher.env | object | `{}` | Extra environment variables of the launcher |
-| launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs that jobs must reach, such as an internal registry |
+| launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs, or under hostedStrict any private address, that jobs must reach, such as an internal registry |
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |
 | launcher.hostedGroup | string | `""` | Placement group the hosted launchers serve (`default` when empty) |
 | launcher.hostedIdentity.enabled | bool | `false` | Offer the hosted identity binding |
@@ -343,7 +343,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.hostedIdentity.serviceAccount.annotations | object | `{}` | Its annotations, such as `azure.workload.identity/client-id` (required for Azure) |
 | launcher.hostedIdentity.serviceAccount.create | bool | `true` | Create the ServiceAccount in the job namespace; false when it is declared elsewhere |
 | launcher.hostedIdentity.serviceAccount.name | string | `"stackweaver-hosted-identity"` | The ServiceAccount hosted job pods run as when they select the binding |
-| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network (the SaaS setting) |
+| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network, and close every private address range to job pods (the SaaS setting) |
 | launcher.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | launcher.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-launcher"` | Launcher image repository |
 | launcher.image.tag | string | `"latest"` | Launcher image tag |

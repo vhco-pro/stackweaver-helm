@@ -350,7 +350,8 @@ launcher:
   # and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]`
   clusterCIDRs: []
   # -- Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a
-  # destination inside clusterCIDRs that jobs must reach, such as an internal registry
+  # destination inside clusterCIDRs, or under hostedStrict any private address, that jobs must reach,
+  # such as an internal registry
   extraJobEgress: []
   # -- runtimeClassName of every job pod (`gvisor`, `kata`); empty uses the cluster default
   runtimeClassName: ""
@@ -362,7 +363,8 @@ launcher:
   podTemplate: {}
   # -- Placement group the hosted launchers serve (`default` when empty)
   hostedGroup: ""
-  # -- Refuse the in-process driver and the host-identity network (the SaaS setting)
+  # -- Refuse the in-process driver and the host-identity network, and close every private address range
+  # to job pods (the SaaS setting)
   hostedStrict: false
   # The one identity binding hosted capacity offers every organization, such as an Azure workload
   # identity federated with `serviceAccount.name`. Off by default. It needs the `kubernetes`
