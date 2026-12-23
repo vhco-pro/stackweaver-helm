@@ -58,13 +58,8 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: |
-          # helm push prints "Digest: sha256:..." on success; capture for cosign
-          helm push "stackweaver-${VERSION}.tgz" oci://ghcr.io/vhco-pro/charts 2>&1 | tee push.log
-          DIGEST=$(grep -oE 'sha256:[a-f0-9]{64}' push.log | head -1)
-          if [ -z "$DIGEST" ]; then
-            echo "::error::Could not extract sha256 digest from helm push output"
-            exit 1
-          fi
+          # Fails unless the chart can be pulled by its version afterwards.
+          DIGEST=$(.github/scripts/push-chart.sh "stackweaver-${VERSION}.tgz" "${VERSION}" oci://ghcr.io/vhco-pro/charts)
           REF="ghcr.io/vhco-pro/charts/stackweaver@${DIGEST}"
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
           echo "ref=${REF}" >> "$GITHUB_OUTPUT"

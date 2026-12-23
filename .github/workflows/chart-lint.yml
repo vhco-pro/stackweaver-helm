@@ -24,3 +24,5 @@ jobs:
           persist-credentials: false
       - name: Lint the chart
         run: helm lint chart --strict
+      - name: Test the release push script
+        run: .github/scripts/push-chart.test.sh
