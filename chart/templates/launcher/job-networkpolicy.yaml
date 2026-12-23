@@ -4,7 +4,7 @@
      more policy per pod identity mechanism opens that mechanism's endpoint to its pods alone.
      The chart owns these, so the launchers leave them alone (RUNNER_MANAGE_NETWORK_POLICY).
      launcher.extraJobEgress appends egress rules as given, for a destination inside the
-     cluster ranges that jobs must reach (an internal registry, the cluster's own ingress). */}}
+     closed ranges that jobs must reach (an internal registry, the cluster's own ingress). */}}
 {{- /* A job pod runs its organization's code. Without the cluster's ranges the policy would leave
        every pod and Service open to it, so the Kubernetes driver needs them named. */}}
 {{- if and (eq (.Values.launcher.driver | toString) "kubernetes") (not .Values.launcher.clusterCIDRs) }}
@@ -18,7 +18,13 @@
 {{- $hostIdentity := eq .Values.launcher.network "host-identity" }}
 {{- $except4 := list }}
 {{- $except6 := list }}
-{{- range (.Values.launcher.clusterCIDRs | default list) }}
+{{- $closed := .Values.launcher.clusterCIDRs | default list }}
+{{- /* Strict hosted isolation closes the private ranges as well, node addresses and the network
+       around the cluster among them, as the launcher does where it manages the policy. */}}
+{{- if .Values.launcher.hostedStrict }}
+{{- $closed = concat $closed (list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" "fc00::/7") | uniq }}
+{{- end }}
+{{- range $closed }}
 {{- if contains ":" . }}
 {{- $except6 = append $except6 . }}
 {{- else }}
