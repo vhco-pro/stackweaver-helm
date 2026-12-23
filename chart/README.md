@@ -74,7 +74,7 @@ The chart creates two Ingress resources for a **two-domain layout**:
 | Domain | Service | Path |
 |--------|---------|------|
 | `ingress.hosts.app` | Frontend | `/*` (catch-all, includes `/login/*` for the custom login UI) |
-| `ingress.hosts.app` | API | `/api/v2`, `/auth/*`, `/.well-known/terraform.json`, `/v1/modules`, `/health` |
+| `ingress.hosts.app` | API | `/api/v2`, `/openapi/`, `/auth/*`, `/.well-known/terraform.json`, `/v1/modules`, `/health` |
 | `ingress.hosts.auth` | Zitadel | `/*` (catch-all) |
 
 **Why two domains?** Zitadel requires its own domain for OIDC (`ExternalDomain` setting). Combining Frontend + API on a single domain eliminates CORS issues since the API routes have a distinct `/api/v2` prefix.
