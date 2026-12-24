@@ -429,6 +429,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | redis.external.username | string | `""` | Redis ACL user. Requires `secrets.redis.secretName` with that user's password |
 | redis.image.repository | string | `"redis"` |  |
 | redis.image.tag | string | `"8-alpine"` |  |
+| redis.maxMemory | string | `"160mb"` | Memory Redis may use for data (`maxmemory`): bytes, or a number with `kb`, `mb` or `gb`. Keep it at or below five eighths of `redis.resources.limits.memory`: a save and a reader of a growing log need memory on top of it. The API limits the live logs it keeps in Redis by this value |
 | redis.resources.limits.cpu | string | `"200m"` |  |
 | redis.resources.limits.memory | string | `"256Mi"` |  |
 | redis.resources.requests.cpu | string | `"50m"` |  |
