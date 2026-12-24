@@ -575,6 +575,10 @@ redis:
   image:
     repository: redis
     tag: 8-alpine
+  # -- Memory Redis may use for data (`maxmemory`): bytes, or a number with `kb`, `mb` or `gb`. Keep it
+  # at or below five eighths of `redis.resources.limits.memory`: a save and a reader of a growing log
+  # need memory on top of it. The API limits the live logs it keeps in Redis by this value
+  maxMemory: 160mb
   resources:
     requests:
       cpu: 50m

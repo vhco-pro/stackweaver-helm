@@ -1,4 +1,9 @@
 {{- if .Values.redis.enabled }}
+{{- with .Values.redis.maxMemory }}
+{{- if not (regexMatch "^[1-9][0-9]*([kmg]b)?$" (toString .)) }}
+{{- fail (printf "redis.maxMemory must be a quoted whole number, alone (bytes) or followed by kb, mb or gb, such as \"160mb\": got %v" .) }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,6 +52,10 @@ spec:
               fi
               exec redis-server - <<EOF
               requirepass "$escaped"
+              {{- with .Values.redis.maxMemory }}
+              maxmemory {{ . }}
+              maxmemory-policy noeviction
+              {{- end }}
               EOF
           env:
             - name: REDIS_PASSWORD
