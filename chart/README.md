@@ -329,6 +329,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | ingress.tls.authSecretName | string | `"stackweaver-auth-tls"` | TLS secret for the auth domain |
 | ingress.tls.enabled | bool | `true` | Enable TLS on both Ingress resources |
 | ingress.tls.secretName | string | `"stackweaver-tls"` | TLS secret for the app domain |
+| launcher.acceptDefaultRuntime | bool | `false` | Under `hostedStrict`, accept the cluster's default runtime for job pods in place of a `runtimeClassName`: jobs of different organizations can then share the kernel of a node |
 | launcher.affinity | object | `{}` |  |
 | launcher.clusterCIDRs | list | `[]` | Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]` |
 | launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
@@ -343,7 +344,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.hostedIdentity.serviceAccount.annotations | object | `{}` | Its annotations, such as `azure.workload.identity/client-id` (required for Azure) |
 | launcher.hostedIdentity.serviceAccount.create | bool | `true` | Create the ServiceAccount in the job namespace; false when it is declared elsewhere |
 | launcher.hostedIdentity.serviceAccount.name | string | `"stackweaver-hosted-identity"` | The ServiceAccount hosted job pods run as when they select the binding |
-| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network, and close every private address range to job pods (the SaaS setting) |
+| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network, and close every private address range to job pods (the SaaS setting). Requires `jobNamespace` apart from the release namespace, `clusterCIDRs`, and `runtimeClassName` or `acceptDefaultRuntime` |
 | launcher.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | launcher.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-launcher"` | Launcher image repository |
 | launcher.image.tag | string | `"latest"` | Launcher image tag |

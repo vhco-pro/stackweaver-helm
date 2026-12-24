@@ -671,6 +671,22 @@ rewrite ^{{ $base }}(/.*)$ $1 last;
 {{- end }}
 {{- end }}
 
+{{/* Strict hosted isolation needs the values that keep tenants' jobs apart. None of them has a default
+     that fits every cluster, so the operator names each one, or accepts the cluster's own runtime. */}}
+{{- define "stackweaver.launcher.hostedStrictGuard" -}}
+{{- if .Values.launcher.hostedStrict }}
+{{- if eq (include "stackweaver.launcher.jobNamespace" .) .Release.Namespace }}
+{{- fail (printf "launcher.hostedStrict needs launcher.jobNamespace set to a namespace other than the release namespace %q: job pods run tenant code and must not share the namespace of the platform's own pods and Secrets" .Release.Namespace) }}
+{{- end }}
+{{- if not .Values.launcher.clusterCIDRs }}
+{{- fail "launcher.hostedStrict needs launcher.clusterCIDRs: list every pod and Service range of the cluster, which job pods may not reach, for example --set 'launcher.clusterCIDRs={10.244.0.0/16,10.96.0.0/12}'" }}
+{{- end }}
+{{- if not (or .Values.launcher.runtimeClassName (eq (toString .Values.launcher.acceptDefaultRuntime) "true")) }}
+{{- fail "launcher.hostedStrict needs launcher.runtimeClassName: name a sandboxed runtime such as gvisor or kata, or set launcher.acceptDefaultRuntime=true to run job pods of all organizations under the cluster's default runtime" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
 {{/* "true" when the launchers place jobs through the Kubernetes driver, "" for the in-process
      driver. Only the Kubernetes driver calls the Kubernetes API, so only it gets the launcher
      ServiceAccount's token and Role. Any other launcher.driver fails the render. */}}

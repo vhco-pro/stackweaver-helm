@@ -355,6 +355,9 @@ launcher:
   extraJobEgress: []
   # -- runtimeClassName of every job pod (`gvisor`, `kata`); empty uses the cluster default
   runtimeClassName: ""
+  # -- Under `hostedStrict`, accept the cluster's default runtime for job pods in place of a
+  # `runtimeClassName`: jobs of different organizations can then share the kernel of a node
+  acceptDefaultRuntime: false
   # -- uid job pods run as when an image's user is not numeric
   jobUID: 1001
   # -- How long a failed job's pod is kept for inspection (`30m`); empty keeps none
@@ -364,7 +367,8 @@ launcher:
   # -- Placement group the hosted launchers serve (`default` when empty)
   hostedGroup: ""
   # -- Refuse the in-process driver and the host-identity network, and close every private address range
-  # to job pods (the SaaS setting)
+  # to job pods (the SaaS setting). Requires `jobNamespace` apart from the release namespace,
+  # `clusterCIDRs`, and `runtimeClassName` or `acceptDefaultRuntime`
   hostedStrict: false
   # The one identity binding hosted capacity offers every organization, such as an Azure workload
   # identity federated with `serviceAccount.name`. Off by default. It needs the `kubernetes`

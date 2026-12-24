@@ -5,6 +5,7 @@
      The chart owns these, so the launchers leave them alone (RUNNER_MANAGE_NETWORK_POLICY).
      launcher.extraJobEgress appends egress rules as given, for a destination inside the
      closed ranges that jobs must reach (an internal registry, the cluster's own ingress). */}}
+{{- include "stackweaver.launcher.hostedStrictGuard" . }}
 {{- /* A job pod runs its organization's code. Without the cluster's ranges the policy would leave
        every pod and Service open to it, so the Kubernetes driver needs them named. */}}
 {{- if and (eq (.Values.launcher.driver | toString) "kubernetes") (not .Values.launcher.clusterCIDRs) }}
