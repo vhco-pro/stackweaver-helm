@@ -994,6 +994,17 @@ spec:
             {{- end }}
             - name: RUNNER_MAX_CONCURRENT_JOBS
               value: {{ $l.maxConcurrentJobs | quote }}
+            {{- /* The node-local cache lives in /tmp. Job pods do not read it, and an in-process
+                   launcher's must leave room for the jobs that work there. */}}
+            {{- $env := $l.env | default dict }}
+            {{- if and .engine (not (hasKey $env "RUNNER_CACHE_LOCAL_SIZE_LIMIT")) }}
+            - name: RUNNER_CACHE_LOCAL_SIZE_LIMIT
+              value: 1Gi
+            {{- end }}
+            {{- if and (not .engine) (not (hasKey $env "RUNNER_CACHE_DIR")) }}
+            - name: RUNNER_CACHE_DIR
+              value: "off"
+            {{- end }}
             {{- include "stackweaver.launcher.extraEnv" $l | nindent 12 }}
           {{- include "stackweaver.launcher.probes" $root | nindent 10 }}
           volumeMounts:
