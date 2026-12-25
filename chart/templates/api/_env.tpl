@@ -176,9 +176,17 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 # request: one shared per-IP rate bucket for the whole deployment and
 # collapsed per-IP security keying. Empty value omits the env var, so
 # the API falls back to its hardened trust-no-proxies default.
+# TRUSTED_PROXY_HOPS is the number of proxies in front of the API; the API
+# reads the header at most that many entries from the right.
 {{- if .Values.api.trustedProxies }}
+{{- $hops := .Values.api.trustedProxyHops }}
+{{- if or (not (regexMatch "^[0-9]+$" (toString $hops))) (lt (int $hops) 1) }}
+{{- fail "api.trustedProxyHops must be a whole number of 1 or more: the number of proxies in front of the API" }}
+{{- end }}
 - name: TRUSTED_PROXIES
   value: {{ .Values.api.trustedProxies | quote }}
+- name: TRUSTED_PROXY_HOPS
+  value: {{ int $hops | quote }}
 {{- end }}
 # ── SSO ──
 {{- if .Values.sso.enableOidcTeamSync }}

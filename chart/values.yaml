@@ -233,14 +233,20 @@ api:
     # -- How often a session is checked against Zitadel, so a user or organisation deactivated
     # there, or a session ended there, is signed out here within this interval.
     livenessInterval: "5m"
-  # -- Proxy CIDRs the API trusts for `X-Forwarded-For` client-IP attribution (comma-separated).
-  # Behind an ingress the API's direct peer is the ingress pod, so without this every request
-  # shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment) and all
-  # per-IP security keying collapses to a single key. The RFC1918 default trusts any in-cluster
-  # proxy - convenient and correct for typical clusters, but any in-cluster workload could spoof
-  # X-Forwarded-For; to harden, set this to your ingress controller's pod CIDR, or to "" to
-  # trust no proxies (client IP = direct peer, restoring the shared-bucket behavior).
+  # -- Proxy CIDRs or addresses the API trusts for `X-Forwarded-For` client-IP attribution
+  # (comma-separated). Behind an ingress the API's direct peer is the ingress pod, so without this
+  # every request shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment).
+  # The RFC1918 default trusts any in-cluster peer to state the client address; to narrow it, set
+  # this to your ingress controller's pod or node addresses, or to "" to trust no proxies (client
+  # IP = direct peer, restoring the shared-bucket behavior). The API does not start with an entry
+  # that is not a CIDR or an address.
   trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  # -- Number of proxies between clients and the API that add to `X-Forwarded-For`. The API takes
+  # the client address at most that many entries from the right of the header. `1` fits one ingress
+  # controller; with an HTTP load balancer or CDN in front of an ingress controller that keeps the
+  # header, set `2` and make sure `api.trustedProxies` covers both. Used only with
+  # `api.trustedProxies`; a whole number of 1 or more.
+  trustedProxyHops: 1
   # Auth proxy (custom login UI), replaces the standalone zitadel-login container.
   auth:
     # email       = codes are delivered only by Zitadel, through the SMTP provider configured in
