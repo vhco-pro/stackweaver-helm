@@ -339,6 +339,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs, or under hostedStrict any private address, that jobs must reach, such as an internal registry |
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |
 | launcher.hostedGroup | string | `""` | Placement group the hosted launchers serve (`default` when empty) |
+| launcher.hostedIdentity.azureSubscriptionId | string | `""` | Azure subscription ID (a UUID) given to runs, jobs and syncs that use an `azure-workload-identity` binding and bring no Azure identity or subscription of their own. The API refuses to start with an invalid value or with one on another mechanism |
 | launcher.hostedIdentity.enabled | bool | `false` | Offer the hosted identity binding |
 | launcher.hostedIdentity.mechanism | string | `"azure-workload-identity"` | `azure-workload-identity`, `aws-irsa`, `aws-pod-identity` or `gcp-workload-identity` |
 | launcher.hostedIdentity.name | string | `"hosted-workload-identity"` | The binding's name organizations see; changing it gives the binding a new ID, so clear its selections first. Rendering fails when it is empty or whitespace-only and `enabled` is true |
