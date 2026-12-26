@@ -387,6 +387,10 @@ launcher:
     name: hosted-workload-identity
     # -- `azure-workload-identity`, `aws-irsa`, `aws-pod-identity` or `gcp-workload-identity`
     mechanism: azure-workload-identity
+    # -- Azure subscription ID (a UUID) given to runs, jobs and syncs that use an
+    # `azure-workload-identity` binding and bring no Azure identity or subscription of their own.
+    # The API refuses to start with an invalid value or with one on another mechanism
+    azureSubscriptionId: ""
     serviceAccount:
       # -- Create the ServiceAccount in the job namespace; false when it is declared elsewhere
       create: true

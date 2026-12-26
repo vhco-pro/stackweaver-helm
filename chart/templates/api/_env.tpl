@@ -217,6 +217,10 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
   value: {{ .serviceAccount.name | quote }}
 - name: STACKWEAVER_HOSTED_IDENTITY_ANNOTATIONS
   value: {{ .serviceAccount.annotations | default dict | toJson | quote }}
+{{- with .azureSubscriptionId }}
+- name: STACKWEAVER_HOSTED_IDENTITY_AZURE_SUBSCRIPTION_ID
+  value: {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 # ── Platform administration ──
