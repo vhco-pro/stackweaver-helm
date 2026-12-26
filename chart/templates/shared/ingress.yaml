@@ -91,8 +91,37 @@ spec:
                 name: {{ include "stackweaver.fullname" . }}-api
                 port:
                   number: {{ .Values.api.port }}
-          # Terraform module registry
+          # Module and provider registry protocols, their publishing API and the GPG key API.
+          # scripts/proxy-api-routes-assert.sh fails when a root route group is missing here.
           - path: /v1/modules
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "stackweaver.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+          - path: /v1/providers
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "stackweaver.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+          - path: /v2/modules
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "stackweaver.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+          - path: /v2/providers
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "stackweaver.fullname" . }}-api
+                port:
+                  number: {{ .Values.api.port }}
+          - path: /api/registry
             pathType: Prefix
             backend:
               service:

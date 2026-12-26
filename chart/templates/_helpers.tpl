@@ -631,6 +631,11 @@ path for air-gapped clusters, not just a "the Job will no-op" promise.
 {{- define "stackweaver.frontend.basePath" -}}
 {{- $base := .Values.frontend.basePath | default "" | toString -}}
 {{- if and $base (not (regexMatch `^(/[A-Za-z0-9_-]+)+$` $base)) }}{{ fail "frontend.basePath must be empty or a clean path such as /stack, with no trailing slash" }}{{ end -}}
+{{- /* The app Ingress sends these first path segments to the API (scripts/proxy-api-routes-assert.sh
+       keeps the list complete), so a base path under one of them would never reach the frontend. */ -}}
+{{- if $base }}{{- $first := index (splitList "/" $base) 1 | lower -}}
+{{- if has $first (list "api" "auth" "openapi" "v1" "v2" "health") }}{{ fail (printf "frontend.basePath must not start with /%s: the app Ingress routes that path to the API. Choose another base path, such as /stack" $first) }}{{ end -}}
+{{- end -}}
 {{- $base -}}
 {{- end -}}
 

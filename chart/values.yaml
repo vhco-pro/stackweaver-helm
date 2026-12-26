@@ -28,7 +28,9 @@ serviceAccount:
 #   - app host:  Frontend SPA + API (path-based routing)
 #   - auth host: Zitadel OIDC + Login UI (only when zitadel.bundled=true)
 #
-# The API is routed via /api/v2, /openapi/, /.well-known/terraform.json, /v1/modules, /health.
+# The API is routed via /api/v2, /openapi/, /auth, the /.well-known discovery documents, the
+# registry paths /v1/modules, /v1/providers, /v2/modules, /v2/providers and /api/registry, and
+# /health.
 # Everything else on the app host goes to the frontend.
 ingress:
   # -- Create the app + auth Ingress resources
@@ -286,6 +288,7 @@ api:
 frontend:
   # -- Path prefix the frontend is served under, such as /stack; empty serves it at the hostname root.
   # A clean path with no trailing slash. The reverse proxy and the sign-in callbacks must use the same prefix.
+  # It cannot start with a path the API owns: /api, /auth, /openapi, /v1, /v2 or /health.
   basePath: ""
   image:
     # -- Frontend image repository
