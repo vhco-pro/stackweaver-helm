@@ -303,7 +303,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | fullnameOverride | string | `""` |  |
 | garage.enabled | bool | `true` | Deploy the bundled Garage S3 store (`false` uses external S3 via `storage.*`) |
 | garage.image.repository | string | `"dxflrs/garage"` |  |
-| garage.image.tag | string | `"v2.4.1"` | Garage image tag. Requires v2.0+: the garage-init sidecar bootstraps the cluster over the `/v2` admin API, which v1.x images do not serve. |
+| garage.image.tag | string | `"v2.6.0"` | Garage image tag. Requires v2.0+: the garage-init sidecar bootstraps the cluster over the `/v2` admin API, which v1.x images do not serve. |
 | garage.resources.limits.cpu | string | `"500m"` |  |
 | garage.resources.limits.memory | string | `"512Mi"` |  |
 | garage.resources.requests.cpu | string | `"100m"` |  |
@@ -508,7 +508,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | zitadel.external.internalAddr | string | `""` | External Zitadel in-cluster address for gRPC/HTTP calls |
 | zitadel.external.issuer | string | `""` | External Zitadel public issuer URL (when `bundled=false`) |
 | zitadel.image.repository | string | `"ghcr.io/zitadel/zitadel"` |  |
-| zitadel.image.tag | string | `"v4.22.0"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
+| zitadel.image.tag | string | `"v4.22.1"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
 | zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email for the initial Zitadel admin account (first install only) |
 | zitadel.init.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | zitadel.init.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-zitadel-init"` |  |
