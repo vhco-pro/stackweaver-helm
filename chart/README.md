@@ -50,7 +50,8 @@ After install, follow the post-install notes (`helm get notes stackweaver -n sta
    app.example.com                       auth.example.com
    ┌─────────────────┐                  ┌─────────────────┐
    │ /api/v2    → API│                  │ /* → Zitadel    │
-   │ /v1/modules  → "│                  │      (OIDC/gRPC)│
+   │ registry     → "│                  │      (OIDC/gRPC)│
+   │ /api/registry→ "│                  │                 │
    │ /.well-known → "│                  │                 │
    │ /auth/*    → API│                  │                 │
    │ /login/*   →SPA │                  │                 │
@@ -74,7 +75,7 @@ The chart creates two Ingress resources for a **two-domain layout**:
 | Domain | Service | Path |
 |--------|---------|------|
 | `ingress.hosts.app` | Frontend | `/*` (catch-all, includes `/login/*` for the custom login UI) |
-| `ingress.hosts.app` | API | `/api/v2`, `/openapi/`, `/auth/*`, `/.well-known/terraform.json`, `/v1/modules`, `/health` |
+| `ingress.hosts.app` | API | `/api/v2`, `/openapi/`, `/auth/*`, the `/.well-known` discovery documents, the registry paths `/v1/modules`, `/v1/providers`, `/v2/modules`, `/v2/providers` and `/api/registry`, and `/health` |
 | `ingress.hosts.auth` | Zitadel | `/*` (catch-all) |
 
 **Why two domains?** Zitadel requires its own domain for OIDC (`ExternalDomain` setting). Combining Frontend + API on a single domain eliminates CORS issues since the API routes have a distinct `/api/v2` prefix.
@@ -286,7 +287,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | customCA.existingSecret | string | `""` | Pre-existing Secret holding the CA cert (highest priority) |
 | customCA.key | string | `"ca.crt"` | Key within the Secret/ConfigMap holding the PEM cert(s) |
 | frontend.affinity | object | `{}` |  |
-| frontend.basePath | string | `""` | Path prefix the frontend is served under, such as /stack; empty serves it at the hostname root. A clean path with no trailing slash. The reverse proxy and the sign-in callbacks must use the same prefix. |
+| frontend.basePath | string | `""` | Path prefix the frontend is served under, such as /stack; empty serves it at the hostname root. A clean path with no trailing slash. The reverse proxy and the sign-in callbacks must use the same prefix. It cannot start with a path the API owns: /api, /auth, /openapi, /v1, /v2 or /health. |
 | frontend.env | object | `{}` |  |
 | frontend.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | frontend.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-frontend"` | Frontend image repository |
