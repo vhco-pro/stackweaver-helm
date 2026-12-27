@@ -12,6 +12,13 @@ spec:
       targetPort: http
       protocol: TCP
       name: http
+    {{- $metrics := .Values.api.metrics | default dict }}
+    {{- if $metrics.enabled }}
+    - port: {{ $metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+    {{- end }}
   selector:
     {{- include "stackweaver.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: api

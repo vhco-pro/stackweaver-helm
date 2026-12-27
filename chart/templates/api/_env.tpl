@@ -15,6 +15,17 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
   value: {{ .Values.api.server.host | default "0.0.0.0" | quote }}
 - name: SERVER_PORT
   value: {{ .Values.api.port | quote }}
+{{- $metrics := .Values.api.metrics | default dict }}
+{{- if $metrics.enabled }}
+{{- if hasKey .Values.api.env "METRICS_ADDR" }}
+{{- fail "api.env.METRICS_ADDR cannot be set with api.metrics.enabled" }}
+{{- end }}
+{{- if eq (int $metrics.port) (int .Values.api.port) }}
+{{- fail "api.metrics.port must differ from api.port" }}
+{{- end }}
+- name: METRICS_ADDR
+  value: {{ printf ":%v" $metrics.port | quote }}
+{{- end }}
 - name: SERVER_READ_TIMEOUT
   value: {{ .Values.api.server.readTimeout | default "30s" | quote }}
 - name: SERVER_WRITE_TIMEOUT

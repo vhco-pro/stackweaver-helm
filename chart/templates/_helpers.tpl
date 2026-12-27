@@ -795,7 +795,7 @@ for NOTES.txt (OD6); empty when it sets none.
 {{- define "stackweaver.launcher.extraEnv" -}}
 # ── Extra env vars (user overrides) ──
 {{- range $key, $value := .env }}
-- name: {{ $key }}
+- name: {{ $key | quote }}
   value: {{ $value | quote }}
 {{- end }}
 # ── Launcher variables handed to jobs beyond the built-in allowlist ──
@@ -856,6 +856,37 @@ launcher.jobImages.pullSecrets, else global.imagePullSecrets (OD19, OD26). */}}
 {{- end }}
 {{- end }}
 
+{{/* In assigned mode admission must supply the UID and volume group for every pod. */}}
+{{- define "stackweaver.identity.assigned" -}}
+{{- $identity := .Values.platformIdentity | default dict -}}
+{{- $mode := get $identity "mode" -}}
+{{- if eq (toString $mode) "assigned" -}}
+true
+{{- else if ne (toString $mode) "fixed" -}}
+{{- fail (printf "platformIdentity.mode must be fixed or assigned, got %q" (toString $mode)) -}}
+{{- end -}}
+{{- end }}
+
+{{/* Check all source maps before the legacy merge. Catch padded spellings of reserved names. */}}
+{{- define "stackweaver.identity.validate" -}}
+{{- $assigned := include "stackweaver.identity.assigned" . -}}
+{{- if and $assigned (ne (toString .Values.launcher.jobUID) "1001") -}}
+{{- fail "platformIdentity.mode=assigned requires the default launcher.jobUID (1001)" -}}
+{{- end -}}
+{{- range $component := list "launcher" "runner" "ansibleRunner" -}}
+{{- $env := (get $.Values $component | default dict).env | default dict -}}
+{{- range $key, $value := $env -}}
+{{- $name := trim $key -}}
+{{- if has $name (list "RUNNER_JOB_IDENTITY" "RUNNER_JOB_UID") -}}
+{{- fail (printf "%s.env.%s conflicts with platformIdentity.mode and launcher.jobUID: use the chart values to set the job identity" $component $name) -}}
+{{- end -}}
+{{- if and $assigned (eq $name "RUNNER_KUBERNETES_RECOVERY_FILE") ($value | toString | trim) -}}
+{{- fail (printf "platformIdentity.mode=assigned cannot use a retained recovery volume configured by %s.env.%s" $component $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
 {{/*
 The environment every launcher shares: the API it registers with as the deployment's hosted
 launcher, the hosted secret, and where and how it places job pods. No database, storage,
@@ -863,6 +894,7 @@ Redis, encryption, OIDC signing or VCS app secret: the executor in each job pod 
 job needs from the API with a token for that job alone (AC1).
 */}}
 {{- define "stackweaver.env.launcher" -}}
+{{- include "stackweaver.identity.validate" . }}
 {{- $l := include "stackweaver.launcher.values" . | fromYaml }}
 - name: STACKWEAVER_SERVER
   {{- /* Namespace-qualified: job pods in launcher.jobNamespace reach the API on this address too. */}}
@@ -911,9 +943,14 @@ job needs from the API with a token for that job alone (AC1).
 - name: RUNNER_RUNTIME_CLASS
   value: {{ . | quote }}
 {{- end }}
+{{- if include "stackweaver.identity.assigned" . }}
+- name: RUNNER_JOB_IDENTITY
+  value: "assigned"
+{{- else }}
 {{- with .Values.launcher.jobUID }}
 - name: RUNNER_JOB_UID
   value: {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- with .Values.launcher.keepFailedJobsFor }}
 - name: RUNNER_KEEP_FAILED_FOR
@@ -949,6 +986,8 @@ pullPolicy, tmpSize, and values (stackweaver.launcher.values, with any per-engin
 {{- define "stackweaver.launcher.deployment" -}}
 {{- $root := .root }}
 {{- $l := .values }}
+{{- $assigned := include "stackweaver.identity.assigned" $root }}
+{{- $needsUserEntry := and $assigned .engine }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -988,19 +1027,38 @@ spec:
       terminationGracePeriodSeconds: {{ $root.Values.launcher.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
+        {{- if not $assigned }}
         runAsUser: 1001
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
+      {{- if $needsUserEntry }}
+      initContainers:
+        # OpenSSH needs a passwd entry for the UID assigned to the in-process launcher.
+        # Keep the passwd home on the read-only root so jobs cannot leave SSH config there.
+        - name: user-entry
+          image: {{ .image | quote }}
+          imagePullPolicy: {{ .pullPolicy }}
+          command: ["/usr/local/bin/stackweaver-launcher", "user-entry", "/user-entry/passwd", "/home/stackweaver"]
+          securityContext:
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          volumeMounts:
+            - name: user-entry
+              mountPath: /user-entry
+      {{- end }}
       containers:
         - name: launcher
           image: {{ .image | quote }}
           imagePullPolicy: {{ .pullPolicy }}
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           ports:
             - name: health
               containerPort: {{ $root.Values.launcher.healthPort }}
@@ -1031,6 +1089,12 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if $needsUserEntry }}
+            - name: user-entry
+              mountPath: /etc/passwd
+              subPath: passwd
+              readOnly: true
+            {{- end }}
             {{- include "stackweaver.launcher.registryAuth.volumeMount" $root | nindent 12 }}
             {{- include "stackweaver.customCA.volumeMount" $root | nindent 12 }}
           resources:
@@ -1039,6 +1103,10 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: {{ .tmpSize }}
+        {{- if $needsUserEntry }}
+        - name: user-entry
+          emptyDir: {}
+        {{- end }}
         {{- include "stackweaver.launcher.registryAuth.volume" $root | nindent 8 }}
         {{- include "stackweaver.customCA.volume" $root | nindent 8 }}
       {{- with $l.nodeSelector }}
@@ -1065,18 +1133,25 @@ spec:
 {{/* The API pod's security context. */}}
 {{- define "stackweaver.api.podSecurityContext" -}}
 runAsNonRoot: true
+{{- if not (include "stackweaver.identity.assigned" .) }}
 runAsUser: 1001
 # Makes the mode-0440 certificate Secrets readable by the container's user.
 fsGroup: 1001
 {{- end }}
+{{- end }}
 
-{{/* The API container's security context. */}}
-{{- define "stackweaver.api.containerSecurityContext" -}}
+{{/* Container hardening shared by workloads with different pod-level seccomp settings. */}}
+{{- define "stackweaver.restrictedContainer" -}}
 readOnlyRootFilesystem: true
 allowPrivilegeEscalation: false  # AUD-063
 capabilities:
   drop:
     - ALL
+{{- end }}
+
+{{/* The API container's security context. */}}
+{{- define "stackweaver.api.containerSecurityContext" -}}
+{{ include "stackweaver.restrictedContainer" . }}
 seccompProfile:
   type: RuntimeDefault
 {{- end }}

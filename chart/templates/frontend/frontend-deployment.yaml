@@ -26,7 +26,9 @@ spec:
       serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 65532
+        {{- end }}
       {{- if .Values.zitadel.bundled }}
       initContainers:
         - name: wait-for-zitadel

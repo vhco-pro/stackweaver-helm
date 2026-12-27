@@ -235,6 +235,21 @@ api:
 
 The GitHub App private key, webhook secret and OAuth client secret are provided via a pre-existing Secret referenced by `secrets.githubApp.secretName` (keys `private-key`, `webhook-secret` and `client-secret` by default). Connecting a GitHub App installation asks the person to authorize the App, so it needs the client ID and secret, and `<app URL>/vcs/github/authorized` must be registered as a Callback URL of the App.
 
+## API metrics
+
+Set `api.metrics.enabled: true` to serve Prometheus metrics at `/metrics` on the API
+Service's `metrics` port (9464 by default). Keep `api.env.METRICS_ADDR` unset so the
+chart can configure the listener. The endpoint requires no credentials.
+
+With `networkPolicy.enabled: true`, set `api.metrics.scrapeFrom` to the Kubernetes
+NetworkPolicy peers that may scrape the port. With chart network policies off, any pod
+in the cluster can reach the metrics port unless another policy restricts access.
+
+If your cluster has a Prometheus operator and its ServiceMonitor CRD, set
+`api.metrics.serviceMonitor.enabled: true`. For Azure Monitor managed Prometheus, set
+`api.metrics.serviceMonitor.apiVersion: azmonitoring.coreos.com/v1`. Set
+`api.metrics.serviceMonitor.labels` to any labels your Prometheus uses to find monitors.
+
 ## Configuration Reference
 
 The table below is generated from `values.yaml`. Boilerplate keys (resources, scheduling, extra env) are listed without a description; see `values.yaml` for inline comments.
@@ -255,6 +270,13 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.livenessProbe.failureThreshold | int | `3` | Failed liveness checks before the container is restarted |
 | api.livenessProbe.periodSeconds | int | `20` | Seconds between liveness checks of `/livez` |
 | api.livenessProbe.timeoutSeconds | int | `5` | Seconds each liveness check may take |
+| api.metrics.enabled | bool | `false` | Serve unauthenticated Prometheus metrics on a separate API listener and Service port |
+| api.metrics.port | int | `9464` | Metrics listener and Service port. Use a port distinct from api.port. |
+| api.metrics.scrapeFrom | list | `[]` | NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled. |
+| api.metrics.serviceMonitor.apiVersion | string | `"monitoring.coreos.com/v1"` | ServiceMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus. |
+| api.metrics.serviceMonitor.enabled | bool | `false` | Create a ServiceMonitor when API metrics are enabled |
+| api.metrics.serviceMonitor.interval | string | `"30s"` | ServiceMonitor scrape interval |
+| api.metrics.serviceMonitor.labels | object | `{}` | Additional labels for the Prometheus ServiceMonitor selector |
 | api.migrationJob.activeDeadlineSeconds | string | `""` | Seconds the migration may run; empty uses the API's startup budget. Helm's `--timeout` must be longer |
 | api.migrationJob.backoffLimit | int | `1` | Retries of a failed migration before the upgrade fails |
 | api.migrationJob.enabled | bool | `false` | Run the database migration in a pre-upgrade hook Job |
@@ -336,7 +358,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.clusterCIDRs | list | `[]` | Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]` |
 | launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
 | launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image). Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace |
-| launcher.env | object | `{}` | Extra environment variables of the launcher |
+| launcher.env | object | `{}` | Extra environment variables of the launcher. Set job identity with `platformIdentity.mode` and `launcher.jobUID`. |
 | launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs, or under hostedStrict any private address, that jobs must reach, such as an internal registry |
 | launcher.healthPort | int | `9090` | Port of the launcher's /healthz and /readyz |
 | launcher.hostedGroup | string | `""` | Placement group the hosted launchers serve (`default` when empty) |
@@ -360,7 +382,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.jobImages.pullPolicy | string | `"Always"` | When job pods pull their job image: `Always` (a moved tag runs its current image), `IfNotPresent` or `Never` |
 | launcher.jobImages.pullSecrets | list | `[]` | dockerconfigjson Secrets (`- name: <secret>`) the launcher pulls private job images with, mounted into the launcher pod and copied per job into the job namespace; empty uses `global.imagePullSecrets` |
 | launcher.jobNamespace | string | `""` | Namespace job pods run in; empty uses the release namespace |
-| launcher.jobUID | int | `1001` | uid and gid every job pod runs as |
+| launcher.jobUID | int | `1001` | UID, GID and volume group of Kubernetes job pods in fixed mode |
 | launcher.keepFailedJobsFor | string | `""` | How long a failed job's pod is kept for inspection (`30m`); empty keeps none |
 | launcher.maxConcurrentJobs | int | `8` | Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own |
 | launcher.network | string | `"platform"` | Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable) |
@@ -403,6 +425,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | orchestrator.tolerations | list | `[]` |  |
 | platform.admins | list | `[]` | Email addresses of the deployment-declared platform administrators. Empty means the bundled Zitadel's `zitadel.init.adminUsername`; with an external Zitadel (`zitadel.bundled: false`) set this, or nobody is a platform administrator. A declared administrator cannot be removed from inside Stackweaver. Declare only addresses you control at every identity provider this installation signs people in with. |
 | platform.organizationCreation | string | `"everyone"` | Who may create organizations: `everyone` or `platform-admins` |
+| platformIdentity.mode | string | `"fixed"` | Use `fixed` for chart-defined UIDs and groups. Use `assigned` when admission supplies a non-root UID and volume group for every release and job pod, as under OpenShift restricted-v2. Assigned mode requires the default `launcher.jobUID` and excludes retained recovery volumes. |
 | postgresql.auth.database | string | `"stackweaver"` | Bundled PostgreSQL database name |
 | postgresql.auth.username | string | `"stackweaver"` | Bundled PostgreSQL username |
 | postgresql.enabled | bool | `true` | Deploy bundled PostgreSQL (`false` uses `postgresql.external`) |

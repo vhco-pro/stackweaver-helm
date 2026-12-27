@@ -26,10 +26,7 @@ spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
       securityContext:
-        runAsNonRoot: true
-        runAsUser: 1001
-        # Makes the mode-0440 certificate Secrets readable by the container's user.
-        fsGroup: 1001
+        {{- include "stackweaver.api.podSecurityContext" . | nindent 8 }}
       containers:
         - name: orchestrator
           image: "{{ .Values.orchestrator.image.repository }}:{{ .Values.orchestrator.image.tag }}"

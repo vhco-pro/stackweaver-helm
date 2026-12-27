@@ -23,14 +23,17 @@ spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 1000
         fsGroup: 1000
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: garage
           image: "{{ .Values.garage.image.repository }}:{{ .Values.garage.image.tag }}"
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           ports:
             - name: s3
               containerPort: 3900
@@ -77,8 +80,7 @@ spec:
         - name: garage-init
           image: alpine:3.23
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           command: ["/bin/sh", "-c"]
           args:
             # Bootstrap over Garage's admin API rather than its CLI. The CLI is not in the

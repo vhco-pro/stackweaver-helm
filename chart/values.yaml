@@ -181,6 +181,22 @@ api:
   replicas: 1
   # -- API listen port
   port: 8022
+  metrics:
+    # -- Serve unauthenticated Prometheus metrics on a separate API listener and Service port
+    enabled: false
+    # -- Metrics listener and Service port. Use a port distinct from api.port.
+    port: 9464
+    # -- NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled.
+    scrapeFrom: []
+    serviceMonitor:
+      # -- Create a ServiceMonitor when API metrics are enabled
+      enabled: false
+      # -- ServiceMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus.
+      apiVersion: monitoring.coreos.com/v1
+      # -- ServiceMonitor scrape interval
+      interval: 30s
+      # -- Additional labels for the Prometheus ServiceMonitor selector
+      labels: {}
   # The startup probe holds liveness and readiness off while the API starts and migrates. Its
   # budget is failureThreshold * periodSeconds (15 minutes by default) and covers the whole start;
   # the effective window can be up to one period shorter. An API still starting when it runs out
@@ -367,7 +383,7 @@ launcher:
   # -- Under `hostedStrict`, accept the cluster's default runtime for job pods in place of a
   # `runtimeClassName`: jobs of different organizations can then share the kernel of a node
   acceptDefaultRuntime: false
-  # -- uid and gid every job pod runs as
+  # -- UID, GID and volume group of Kubernetes job pods in fixed mode
   jobUID: 1001
   # -- How long a failed job's pod is kept for inspection (`30m`); empty keeps none
   keepFailedJobsFor: ""
@@ -426,7 +442,8 @@ launcher:
     limits:
       cpu: "1"
       memory: 1Gi
-  # -- Extra environment variables of the launcher
+  # -- Extra environment variables of the launcher.
+  # Set job identity with `platformIdentity.mode` and `launcher.jobUID`.
   env: {}
   # Jobs and syncs are handed only an allowlist of the launcher's own environment. List here the
   # names of further variables, set in launcher.env, that they should receive. Names only, matched
@@ -801,6 +818,12 @@ smtp:
   keys:
     # -- Key of the SMTP password inside `smtp.secretName`
     password: smtp-password
+platformIdentity:
+  # -- Use `fixed` for chart-defined UIDs and groups. Use `assigned` when admission supplies a
+  # non-root UID and volume group for every release and job pod, as under OpenShift restricted-v2.
+  # Assigned mode requires the default `launcher.jobUID` and excludes retained recovery volumes.
+  mode: fixed
+
 # ── Platform administration ───────────────────────────────────────────────────
 #
 # A platform administrator manages the installation itself: the OpenTofu

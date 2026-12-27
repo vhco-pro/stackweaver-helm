@@ -26,13 +26,17 @@ spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 999
         fsGroup: 999
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
           securityContext:
-            readOnlyRootFilesystem: true
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           # The password reaches Redis as configuration on stdin, never as an argument, and every
           # byte is hex-escaped so no character in it can end the directive. The result must hold
           # four characters per byte, so a failed encoding stops the container.
