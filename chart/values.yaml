@@ -367,7 +367,7 @@ launcher:
   # -- Under `hostedStrict`, accept the cluster's default runtime for job pods in place of a
   # `runtimeClassName`: jobs of different organizations can then share the kernel of a node
   acceptDefaultRuntime: false
-  # -- uid job pods run as when an image's user is not numeric
+  # -- uid and gid every job pod runs as
   jobUID: 1001
   # -- How long a failed job's pod is kept for inspection (`30m`); empty keeps none
   keepFailedJobsFor: ""
