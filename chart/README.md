@@ -360,7 +360,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.jobImages.pullPolicy | string | `"Always"` | When job pods pull their job image: `Always` (a moved tag runs its current image), `IfNotPresent` or `Never` |
 | launcher.jobImages.pullSecrets | list | `[]` | dockerconfigjson Secrets (`- name: <secret>`) the launcher pulls private job images with, mounted into the launcher pod and copied per job into the job namespace; empty uses `global.imagePullSecrets` |
 | launcher.jobNamespace | string | `""` | Namespace job pods run in; empty uses the release namespace |
-| launcher.jobUID | int | `1001` | uid job pods run as when an image's user is not numeric |
+| launcher.jobUID | int | `1001` | uid and gid every job pod runs as |
 | launcher.keepFailedJobsFor | string | `""` | How long a failed job's pod is kept for inspection (`30m`); empty keeps none |
 | launcher.maxConcurrentJobs | int | `8` | Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own |
 | launcher.network | string | `"platform"` | Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable) |
