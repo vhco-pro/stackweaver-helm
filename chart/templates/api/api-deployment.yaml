@@ -69,6 +69,12 @@ spec:
             - name: http
               containerPort: {{ .Values.api.port }}
               protocol: TCP
+            {{- $metrics := .Values.api.metrics | default dict }}
+            {{- if $metrics.enabled }}
+            - name: metrics
+              containerPort: {{ $metrics.port }}
+              protocol: TCP
+            {{- end }}
           env:
             {{- include "stackweaver.env.merge" (dict "chart" (include "stackweaver.api.chartEnv" .) "overrides" .Values.api.env) | nindent 12 }}
           volumeMounts:

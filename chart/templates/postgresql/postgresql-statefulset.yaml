@@ -22,13 +22,17 @@ spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 999
         fsGroup: 999
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgresql
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
           securityContext:
-            readOnlyRootFilesystem: true
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           ports:
             - name: tcp-postgresql
               containerPort: 5432

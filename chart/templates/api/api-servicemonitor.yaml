@@ -1,0 +1,27 @@
+{{- $metrics := .Values.api.metrics | default dict }}
+{{- $monitor := $metrics.serviceMonitor | default dict }}
+{{- if and $metrics.enabled $monitor.enabled }}
+{{- $serviceLabels := include "stackweaver.labels" . | fromYaml }}
+{{- $_ := set $serviceLabels "app.kubernetes.io/component" "api" }}
+apiVersion: {{ $monitor.apiVersion }}
+kind: ServiceMonitor
+metadata:
+  name: {{ include "stackweaver.fullname" . }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- merge (deepCopy $serviceLabels) ($monitor.labels | default dict) | toYaml | nindent 4 }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  selector:
+    matchLabels:
+      {{- toYaml $serviceLabels | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ $monitor.interval | quote }}
+      labelLimit: 63
+      labelNameLengthLimit: 511
+      labelValueLengthLimit: 1023
+{{- end }}

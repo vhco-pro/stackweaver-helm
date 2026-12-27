@@ -101,6 +101,11 @@
 {{- $apiFrom = append $apiFrom $peer.zitadel }}
 {{- end }}
 {{- $_ = set $in "api" (list (dict "from" $apiFrom "ports" $apiPorts)) }}
+{{- $metrics := .Values.api.metrics | default dict }}
+{{- if $metrics.enabled }}
+{{- $metricsPorts := list (dict "protocol" "TCP" "port" (int $metrics.port)) }}
+{{- $_ = set $in "api" (append (get $in "api") (dict "from" $metrics.scrapeFrom "ports" $metricsPorts)) }}
+{{- end }}
 {{- $o = list $dns }}
 {{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
 {{- if .Values.redis.enabled }}{{ $o = append $o (dict "to" (list $peer.redis) "ports" (get $tcp "6379")) }}{{ end }}

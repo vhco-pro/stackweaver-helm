@@ -163,6 +163,13 @@ Every refusal of D1. Rendering fails, naming the value, before any policy is wri
 {{- end }}
 {{- include "stackweaver.netpol.checkPeers" (dict "path" "networkPolicy.ingressFrom" "obj" ($np.ingressFrom | default list) "allowEmpty" true) }}
 {{- include "stackweaver.netpol.checkPeers" (dict "path" "networkPolicy.apiClients" "obj" ($np.apiClients | default list) "allowEmpty" true) }}
+{{- $metrics := .Values.api.metrics | default dict }}
+{{- if $metrics.enabled }}
+{{- if not $metrics.scrapeFrom }}
+{{- fail "api.metrics.scrapeFrom is required with api.metrics.enabled and networkPolicy.enabled" }}
+{{- end }}
+{{- include "stackweaver.netpol.checkPeers" (dict "path" "api.metrics.scrapeFrom" "obj" $metrics.scrapeFrom "allowEmpty" false) }}
+{{- end }}
 {{- if not .Values.redis.enabled }}
 {{- if not .Values.secrets.redis.secretName }}
 {{- fail "secrets.redis.secretName is required with networkPolicy.enabled and external Redis: the policies cannot keep jobs away from an external Redis, so its authentication is the boundary" }}

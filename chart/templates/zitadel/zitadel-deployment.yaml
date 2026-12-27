@@ -22,14 +22,15 @@ spec:
     spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "stackweaver.fullname" . }}-zitadel-init
-      # AUD-079: run non-root. The Zitadel image ships a non-root `zitadel` user (uid/gid 1000);
-      # fsGroup makes the shared /pat + /tmp emptyDir volumes group-owned and group-writable, so
-      # that user can write the admin PAT and the zitadel-init sidecar can read it - no root needed.
+      # The volume group makes /pat and /tmp writable and lets the sidecar read the admin PAT.
+      # In assigned mode admission supplies the UID and volume group for this pod.
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -38,7 +39,7 @@ spec:
         - name: database-config
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
           securityContext:
-            readOnlyRootFilesystem: true
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           resources:
             requests:
               cpu: 10m
@@ -84,7 +85,7 @@ spec:
         - name: zitadel
           image: "{{ .Values.zitadel.image.repository }}:{{ .Values.zitadel.image.tag }}"
           securityContext:
-            readOnlyRootFilesystem: true
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           args:
             - start-from-init
             - --config
@@ -163,7 +164,7 @@ spec:
           image: "{{ .Values.zitadel.init.image.repository }}:{{ .Values.zitadel.init.image.tag }}"
           imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.zitadel.init.image }}
           securityContext:
-            readOnlyRootFilesystem: true
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           env:
             - name: ZITADEL_ISSUER
               value: "{{ include "stackweaver.zitadel.issuer" . }}"

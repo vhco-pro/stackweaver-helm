@@ -40,14 +40,17 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        {{- if not (include "stackweaver.identity.assigned" .) }}
         runAsUser: 65534
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: zitadel-reconcile
           image: "{{ .Values.zitadel.init.image.repository }}:{{ .Values.zitadel.init.image.tag }}"
           imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.zitadel.init.image }}
           securityContext:
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
           resources:
             {{- toYaml .Values.zitadel.init.resources | nindent 12 }}
           env:
