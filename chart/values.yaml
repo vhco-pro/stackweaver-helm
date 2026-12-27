@@ -200,7 +200,7 @@ api:
     # -- Failed liveness checks before the container is restarted
     failureThreshold: 3
   readinessProbe:
-    # -- Seconds between readiness checks of `/readyz` (Postgres through the API's own pool)
+    # -- Seconds between readiness checks of `/readyz` (Postgres, on a connection kept for the check)
     periodSeconds: 10
     # -- Seconds each readiness check may take
     timeoutSeconds: 5

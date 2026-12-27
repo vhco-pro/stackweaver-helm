@@ -263,7 +263,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.port | int | `8022` | API listen port |
 | api.progressDeadlineSeconds | string | `""` | Deployment progress deadline in seconds; empty uses the startup budget plus 300 (1200 by default) |
 | api.readinessProbe.failureThreshold | int | `3` | Failed readiness checks before the pod leaves its Service |
-| api.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (Postgres through the API's own pool) |
+| api.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (Postgres, on a connection kept for the check) |
 | api.readinessProbe.timeoutSeconds | int | `5` | Seconds each readiness check may take |
 | api.replicas | int | `1` | API replica count |
 | api.resources.limits.cpu | string | `"500m"` |  |
