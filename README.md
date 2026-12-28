@@ -8,6 +8,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/vhco-pro/stackweaver-helm?sort=semver)](https://github.com/vhco-pro/stackweaver-helm/releases/latest)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/vhco-pro/stackweaver-helm/badge)](https://scorecard.dev/viewer/?uri=github.com/vhco-pro/stackweaver-helm)
 [![Docs](https://img.shields.io/badge/docs-stackweaver.sh-0ea5e9)](https://stackweaver.sh/docs)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 Deploy the [Stackweaver](https://stackweaver.sh) control plane on Kubernetes, with execution pods for OpenTofu runs and Ansible jobs.
 
