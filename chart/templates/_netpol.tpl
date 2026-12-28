@@ -1,7 +1,26 @@
 {{/*
-Platform NetworkPolicies (#1226): helpers for templates/shared/platform-networkpolicies.yaml.
+NetworkPolicy helpers for platform pods (#1226) and launcher jobs.
 Spec: docs/internal/plans/infrastructure/helm-deploy/platform-network-policies.md (D1).
 */}}
+
+{{/* DNS egress rules. Match OpenShift DNS on its pod port. */}}
+{{- define "stackweaver.netpol.dnsEgress" -}}
+- to:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  ports:
+    - { protocol: UDP, port: 53 }
+    - { protocol: TCP, port: 53 }
+- to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: openshift-dns
+  ports:
+    - { protocol: UDP, port: 5353 }
+    - { protocol: TCP, port: 5353 }
+{{- end }}
 
 {{/* The long-running components the default-deny policy selects, as a list. */}}
 {{- define "stackweaver.netpol.longRunning" -}}

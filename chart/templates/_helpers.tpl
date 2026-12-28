@@ -335,7 +335,7 @@ if the SPA is served from a non-default location.
 {{- if .Values.zitadel.config.loginUIBaseURL }}
 {{- .Values.zitadel.config.loginUIBaseURL }}
 {{- else }}
-{{- printf "%s/login" (include "stackweaver.app.url" .) }}
+{{- printf "%s/login" (include "stackweaver.frontend.url" .) }}
 {{- end }}
 {{- end }}
 
@@ -345,18 +345,24 @@ Used for CORS-adjacent configuration that expects an origin, not a full URL.
 */}}
 {{- define "stackweaver.loginUI.origin" -}}
 {{- if .Values.zitadel.config.loginUIBaseURL }}
-{{- .Values.zitadel.config.loginUIBaseURL | trimSuffix "/login" }}
+{{- $url := urlParse .Values.zitadel.config.loginUIBaseURL }}
+{{- printf "%s://%s" $url.scheme $url.host }}
 {{- else }}
 {{- include "stackweaver.app.url" . }}
 {{- end }}
 {{- end }}
 
 {{/*
-App external URL (frontend).
+App external origin.
 */}}
 {{- define "stackweaver.app.url" -}}
 {{- $scheme := ternary "https" "http" .Values.ingress.tls.enabled }}
 {{- printf "%s://%s" $scheme .Values.ingress.hosts.app }}
+{{- end }}
+
+{{/* Browser-visible URL of the SPA, including its mount. */}}
+{{- define "stackweaver.frontend.url" -}}
+{{- printf "%s%s" (include "stackweaver.app.url" .) (include "stackweaver.frontend.basePath" .) }}
 {{- end }}
 
 {{/*
@@ -375,7 +381,7 @@ Where Zitadel returns the browser after sign-in: the SPA's callback page, whose 
 redeems as the confidential BFF client.
 */}}
 {{- define "stackweaver.signInRedirectURI" -}}
-{{- printf "%s/auth/callback" (include "stackweaver.app.url" .) }}
+{{- printf "%s/auth/callback" (include "stackweaver.frontend.url" .) }}
 {{- end }}
 
 {{/* ── Ingress annotation helpers ─────────────────────────────────────── */}}

@@ -3,7 +3,7 @@
 ────────────────────────────────────────────────────────────
 
 {{- if .Values.ingress.enabled }}
-Application URL:  {{ include "stackweaver.app.url" . }}
+Application URL:  {{ include "stackweaver.frontend.url" . }}
 API URL:          {{ include "stackweaver.api.url" . }}
 {{- if .Values.zitadel.bundled }}
 Auth (Zitadel):   {{ include "stackweaver.zitadel.issuer" . }}

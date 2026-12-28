@@ -27,10 +27,7 @@
       "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" (include "stackweaver.launcher.jobNamespace" .)))
       "podSelector" (dict "matchLabels" (dict "stackweaver.io/managed-by" "launcher" "stackweaver.io/role" "job")) }}
 
-{{- /* DNS: kube-dns pods in any namespace. */}}
-{{- $dns := dict
-      "to" (list (dict "namespaceSelector" dict "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns"))))
-      "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53)) }}
+{{- $dns := include "stackweaver.netpol.dnsEgress" . | fromYamlArray }}
 
 {{- /* External: everything outside each family's cluster ranges, node metadata and Azure's
        platform address, for each family that has a range in launcher.clusterCIDRs. */}}
@@ -89,7 +86,7 @@
 {{- if $ingressFrom }}
 {{- $_ := set $in "frontend" (list (dict "from" $ingressFrom "ports" (get $tcp "8080"))) }}
 {{- end }}
-{{- $o := list $dns }}
+{{- $o := $dns }}
 {{- if .Values.zitadel.bundled }}
 {{- $o = append $o (dict "to" (list $peer.zitadel) "ports" (get $tcp "8080")) }}
 {{- end }}
@@ -106,7 +103,7 @@
 {{- $metricsPorts := list (dict "protocol" "TCP" "port" (int $metrics.port)) }}
 {{- $_ = set $in "api" (append (get $in "api") (dict "from" $metrics.scrapeFrom "ports" $metricsPorts)) }}
 {{- end }}
-{{- $o = list $dns }}
+{{- $o = $dns }}
 {{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
 {{- if .Values.redis.enabled }}{{ $o = append $o (dict "to" (list $peer.redis) "ports" (get $tcp "6379")) }}{{ end }}
 {{- if .Values.garage.enabled }}{{ $o = append $o (dict "to" (list $peer.garage) "ports" (get $tcp "3900")) }}{{ end }}
@@ -114,13 +111,13 @@
 {{- $_ = set $out "api" (concat $o $toIngress (list $external)) }}
 
 {{- /* orchestrator */}}
-{{- $o = list $dns }}
+{{- $o = $dns }}
 {{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
 {{- if .Values.redis.enabled }}{{ $o = append $o (dict "to" (list $peer.redis) "ports" (get $tcp "6379")) }}{{ end }}
 {{- $_ = set $out "orchestrator" (concat $o $toIngress (list $external)) }}
 
 {{- /* launcher: its external egress is the cache promotion's upstream registries and mirrors. */}}
-{{- $_ = set $out "launcher" (concat (list $dns (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) $toIngress (list $external)) }}
+{{- $_ = set $out "launcher" (concat $dns (list (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) $toIngress (list $external)) }}
 
 {{- /* bundled dependencies */}}
 {{- if .Values.postgresql.enabled }}
@@ -138,7 +135,7 @@
 {{- $_ = set $in "zitadel" (list (dict "from" (concat $ingressFrom (list $peer.api $peer.frontend (get $peer "zitadel-reconcile"))) "ports" (get $tcp "8080"))) }}
 {{- /* Its database-config init container and Zitadel itself reach PostgreSQL; its zitadel-init
        sidecar reaches the API and the Kubernetes API; Zitadel sends mail and calls external IdPs. */}}
-{{- $o = list $dns }}
+{{- $o = $dns }}
 {{- if .Values.postgresql.enabled }}{{ $o = append $o (dict "to" (list $peer.postgresql) "ports" (get $tcp "5432")) }}{{ end }}
 {{- $o = concat $o (list (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) }}
 {{- $_ = set $out "zitadel" (concat $o $toIngress (list $external)) }}

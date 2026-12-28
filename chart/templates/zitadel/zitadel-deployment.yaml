@@ -190,7 +190,7 @@ spec:
             - name: FRONTEND_REDIRECT_URI
               value: {{ include "stackweaver.signInRedirectURI" . | quote }}
             - name: FRONTEND_POST_LOGOUT_URI
-              value: {{ include "stackweaver.app.url" . | quote }}
+              value: {{ include "stackweaver.frontend.url" . | quote }}
             # Login V2 BaseURI
             - name: LOGIN_UI_BASE_URL
               value: {{ include "stackweaver.loginUI.baseURL" . | quote }}

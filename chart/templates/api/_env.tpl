@@ -108,11 +108,9 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 {{- include "stackweaver.env.encryption" . | nindent 0 }}
 # ── Storage ──
 {{- include "stackweaver.env.storage" . | nindent 0 }}
-# ── App URL (SPA's public origin, used by the auth proxy to build IdP
-#    success/failure URLs that land on the SPA, by GitHub Setup URL
-#    relay, and by status check links) ──
+# App URL, including the path where the SPA serves IdP success and failure pages.
 - name: STACKWEAVER_APP_URL
-  value: {{ include "stackweaver.app.url" . | quote }}
+  value: {{ include "stackweaver.frontend.url" . | quote }}
 # ── The API's public origin: the OIDC discovery document's issuer and endpoints are
 #    built from it, never from a forwarding header, and its host is trusted. A relative
 #    API URL is served under the app origin, so it resolves against that ──
