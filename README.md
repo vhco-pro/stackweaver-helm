@@ -10,11 +10,9 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-stackweaver.sh-0ea5e9)](https://stackweaver.sh/docs)
 
-Helm chart for deploying [Stackweaver](https://stackweaver.sh) on Kubernetes.
+Deploy the [Stackweaver](https://stackweaver.sh) control plane on Kubernetes, with execution pods for OpenTofu runs and Ansible jobs.
 
 </div>
-
-This is the public release repository for the Stackweaver Helm chart. It is published from the Stackweaver source tree on every release. See the [release sync architecture](https://stackweaver.sh/docs/security/sync-architecture) for how releases are built, signed, and mirrored here.
 
 ## Installation
 
