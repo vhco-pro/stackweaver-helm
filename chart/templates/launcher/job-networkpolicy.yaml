@@ -52,14 +52,7 @@ spec:
       stackweaver.io/role: job
   policyTypes: [Ingress, Egress]
   egress:
-    - to:
-        - namespaceSelector: {}
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - { protocol: UDP, port: 53 }
-        - { protocol: TCP, port: 53 }
+    {{- include "stackweaver.netpol.dnsEgress" . | nindent 4 }}
     - to:
         - namespaceSelector:
             matchLabels:
