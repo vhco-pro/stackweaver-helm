@@ -462,6 +462,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | orchestrator.tolerations | list | `[]` |  |
 | platform.admins | list | `[]` | Email addresses of the deployment-declared platform administrators. Empty means the bundled Zitadel's `zitadel.init.adminUsername`; with an external Zitadel (`zitadel.bundled: false`) set this, or nobody is a platform administrator. A declared administrator cannot be removed from inside Stackweaver. Declare only addresses you control at every identity provider this installation signs people in with. |
 | platform.organizationCreation | string | `"everyone"` | Who may create organizations: `everyone` or `platform-admins` |
+| platform.welcomeVariant | string | `"rotate"` | Which version of the welcome page people without an organization get: `rotate`, or `one-at-a-time`, `takes-shape` or `combined` for every person who starts afterwards |
 | platformIdentity.mode | string | `"fixed"` | Use `fixed` for chart-defined UIDs and groups. Use `assigned` when admission supplies a non-root UID and volume group for every release and job pod, as under OpenShift restricted-v2. Assigned mode requires the default `launcher.jobUID` and excludes retained recovery volumes. |
 | postgresql.auth.database | string | `"stackweaver"` | Bundled PostgreSQL database name |
 | postgresql.auth.username | string | `"stackweaver"` | Bundled PostgreSQL username |
