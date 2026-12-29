@@ -558,7 +558,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | zitadel.external.internalAddr | string | `""` | External Zitadel in-cluster address for gRPC/HTTP calls |
 | zitadel.external.issuer | string | `""` | External Zitadel public issuer URL (when `bundled=false`) |
 | zitadel.image.repository | string | `"ghcr.io/zitadel/zitadel"` |  |
-| zitadel.image.tag | string | `"v4.22.1"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
+| zitadel.image.tag | string | `"v4.23.2"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
 | zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email for the initial Zitadel admin account (first install only) |
 | zitadel.init.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | zitadel.init.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-zitadel-init"` |  |
