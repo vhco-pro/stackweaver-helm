@@ -259,12 +259,6 @@ spec:
               value: {{ .Values.secrets.zitadel.keys.webhookComplementTokenKey }}
             - name: K8S_KEY_ADMIN_PAT
               value: {{ .Values.secrets.zitadel.keys.adminPat }}
-            # ── Actions V2 API base URL ──
-            # Zitadel Actions V2 webhooks call the API to sync IdP claims.
-            # In Kubernetes the API runs in a separate pod, so we use the
-            # in-cluster service URL instead of localhost.
-            - name: ACTIONS_API_BASE_URL
-              value: "http://{{ include "stackweaver.fullname" . }}-api:{{ .Values.api.port }}"
             # Where Zitadel posts a logout token when a browser's Zitadel session ends, so the API
             # signs that browser out (back-channel logout), over the in-cluster service.
             - name: ZITADEL_BFF_BACKCHANNEL_LOGOUT_URI
