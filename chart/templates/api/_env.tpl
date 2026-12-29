@@ -256,6 +256,10 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 - name: STACKWEAVER_ORGANIZATION_CREATION
   value: {{ .Values.platform.organizationCreation | quote }}
 {{- end }}
+{{- if and .Values.platform.welcomeVariant (ne .Values.platform.welcomeVariant "rotate") }}
+- name: STACKWEAVER_WELCOME_VARIANT
+  value: {{ .Values.platform.welcomeVariant | quote }}
+{{- end }}
 # ── OpenTofu binary sources ──
 # Override for air-gapped installs that mirror OpenTofu internally.
 {{- if .Values.tofu.releasesUrl }}

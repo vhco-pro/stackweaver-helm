@@ -910,6 +910,9 @@ platform:
   admins: []
   # -- Who may create organizations: `everyone` or `platform-admins`
   organizationCreation: everyone
+  # -- Which version of the welcome page people without an organization get: `rotate`, or
+  # `one-at-a-time`, `takes-shape` or `combined` for every person who starts afterwards
+  welcomeVariant: rotate
 # ── Signup ────────────────────────────────────────────────────────────────────
 signup:
   # -- Allow anyone to create an account. Takes effect only when `smtp.host` is set,
