@@ -20,6 +20,8 @@ entry per name (stackweaver.env.merge).
 - name: GITHUB_APP_PRIVATE_KEY_PATH
   value: /etc/github-app/private-key.pem
 {{- end }}
+# ── VCS polling and Azure DevOps (renews a connection's token) ──
+{{- include "stackweaver.env.vcs" . | nindent 0 }}
 # ── OpenTofu binary sources ──
 # Override for air-gapped installs that mirror OpenTofu internally.
 {{- if .Values.tofu.releasesUrl }}

@@ -47,6 +47,16 @@ them under launcher:
 {{ . | trimPrefix "\n" }}
 {{- end }}
 
+{{- if and (not .Values.azureDevOps.clientId) (ne (hasKey (.Values.api.env | default dict) "AZURE_DEVOPS_CLIENT_ID") (hasKey (.Values.orchestrator.env | default dict) "AZURE_DEVOPS_CLIENT_ID")) }}
+
+── Azure DevOps on one component only ──
+
+api.env and orchestrator.env do not both set AZURE_DEVOPS_CLIENT_ID. The API and
+the orchestrator each need the Azure DevOps settings: without them the
+orchestrator cannot renew a connection's token, and polling stops when the token
+expires. Set azureDevOps and secrets.azureDevOps instead, which reach both.
+{{- end }}
+
 {{- if .Release.IsUpgrade }}
 
 ── Upgrades ──
