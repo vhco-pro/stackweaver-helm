@@ -5,6 +5,13 @@ entry per name (stackweaver.env.merge).
 {{- define "stackweaver.orchestrator.chartEnv" -}}
 - name: LOG_LEVEL
   value: info
+# ── Liveness: the health listener, the stall limit and the start timeout ──
+- name: ORCHESTRATOR_HEALTH_PORT
+  value: {{ .Values.orchestrator.healthPort | quote }}
+- name: ORCHESTRATOR_STALL_AFTER
+  value: {{ .Values.orchestrator.stallAfter | quote }}
+- name: ORCHESTRATOR_START_TIMEOUT
+  value: {{ .Values.orchestrator.startTimeout | quote }}
 # ── Database ──
 {{- include "stackweaver.env.database" . | nindent 0 }}
 # ── Redis ──

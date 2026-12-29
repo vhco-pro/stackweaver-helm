@@ -279,14 +279,11 @@ api:
     # -- How often a session is checked against Zitadel, so a user or organisation deactivated
     # there, or a session ended there, is signed out here within this interval.
     livenessInterval: "5m"
-  # -- Proxy CIDRs or addresses the API trusts for `X-Forwarded-For` client-IP attribution
-  # (comma-separated). Behind an ingress the API's direct peer is the ingress pod, so without this
-  # every request shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment).
-  # The RFC1918 default trusts any in-cluster peer to state the client address; to narrow it, set
-  # this to your ingress controller's pod or node addresses, or to "" to trust no proxies (client
-  # IP = direct peer, restoring the shared-bucket behavior). The API does not start with an entry
-  # that is not a CIDR or an address.
-  trustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  # -- Comma-separated proxy IP addresses or CIDRs for `X-Forwarded-For` client-IP attribution.
+  # On install the API uses the address of the connection by default. Set this to the ingress
+  # controller's addresses for per-client rate limits behind an ingress. On upgrade, supply the
+  # addresses or set an explicit empty string to use the address of the connection.
+  trustedProxies: null
   # -- Number of proxies between clients and the API that add to `X-Forwarded-For`. The API takes
   # the client address at most that many entries from the right of the header. `1` fits one ingress
   # controller; with an HTTP load balancer or CDN in front of an ingress controller that keeps the
@@ -368,6 +365,42 @@ orchestrator:
     pullPolicy: ""
   # -- Orchestrator replica count
   replicas: 1
+  # -- Port of the orchestrator's `/livez` and `/readyz`. One value sets the container port, the
+  # `ORCHESTRATOR_HEALTH_PORT` environment variable and the three probes.
+  healthPort: 9090
+  # -- How long a loop of the orchestrator may make no progress before the process exits with
+  # status 3 and Kubernetes restarts it (`ORCHESTRATOR_STALL_AFTER`, a duration of at least 1m)
+  stallAfter: 5m
+  # -- How long connecting to Redis and the database may take before the process exits with
+  # status 1 (`ORCHESTRATOR_START_TIMEOUT`, a duration)
+  startTimeout: 60s
+  # -- Seconds Kubernetes waits after a stop signal before it kills the container. The
+  # orchestrator drains within 10 seconds, so keep this at least 20 above that.
+  terminationGracePeriodSeconds: 30
+  # The listener answers from process start, also while the orchestrator waits for the API to
+  # migrate the database, so the startup probe passes at once on a healthy start.
+  startupProbe:
+    # -- Seconds between startup checks of `/livez`
+    periodSeconds: 5
+    # -- Seconds each startup check may take
+    timeoutSeconds: 3
+    # -- Failed startup checks before the container is restarted
+    failureThreshold: 12
+  livenessProbe:
+    # -- Seconds between liveness checks of `/livez`
+    periodSeconds: 20
+    # -- Seconds each liveness check may take
+    timeoutSeconds: 5
+    # -- Failed liveness checks before the container is restarted. Keep failureThreshold * periodSeconds well inside
+    # `stallAfter`, so the orchestrator's own exit normally comes first.
+    failureThreshold: 3
+  readinessProbe:
+    # -- Seconds between readiness checks of `/readyz` (the database answers and the schema is ready)
+    periodSeconds: 10
+    # -- Seconds each readiness check may take
+    timeoutSeconds: 5
+    # -- Failed readiness checks before the pod is marked not ready
+    failureThreshold: 3
   resources:
     requests:
       cpu: 100m
@@ -395,10 +428,14 @@ launcher:
   driver: kubernetes
   # -- Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable)
   network: platform
-  # -- Namespace job pods run in; empty uses the release namespace
+  # -- Namespace for Kubernetes job pods. A fresh install with an empty value creates
+  # `<release namespace>-jobs`. Set an explicit namespace for Helm upgrades and for
+  # `networkPolicy.enabled`. Use a namespace other than the release namespace.
   jobNamespace: ""
-  # -- Create `jobNamespace`, enforcing the restricted Pod Security Standard
-  createJobNamespace: false
+  # -- (bool) Create the job namespace with the restricted Pod Security Standard. When unset, the chart
+  # creates the namespace only if it chose the name. Set true to create an explicitly named
+  # namespace, or false if you manage the namespace separately.
+  createJobNamespace: null
   # -- Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API
   # and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]`
   clusterCIDRs: []
@@ -420,7 +457,7 @@ launcher:
   # -- Placement group the hosted launchers serve (`default` when empty)
   hostedGroup: ""
   # -- Refuse the in-process driver and the host-identity network, and close every private address range
-  # to job pods (the SaaS setting). Requires `jobNamespace` apart from the release namespace,
+  # to job pods (the SaaS setting). Requires `networkPolicy.enabled`, `jobNamespace` apart from the release namespace,
   # `clusterCIDRs`, and `runtimeClassName` or `acceptDefaultRuntime`
   hostedStrict: false
   # The one identity binding hosted capacity offers every organization, such as an Azure workload
@@ -729,18 +766,24 @@ zitadel:
     refreshTokenIdleExpiration: 720h # 30 days
     # -- Refresh token absolute expiration
     refreshTokenExpiration: 2160h # 90 days
+    # -- (list) Private destinations that bundled Zitadel may call in addition to the API Service.
+    # List hostnames, IP addresses or CIDRs. Hostnames resolve at Zitadel pod startup.
+    # Link-local ranges always stay closed. On upgrade, supply a list, or [] for the API Service alone.
+    outboundAllow: null
   init:
     image:
       repository: ghcr.io/vhco-pro/stackweaver-zitadel-init
       tag: latest
       # -- Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag
       pullPolicy: ""
-    # Email address for the initial Zitadel admin account.
-    # Written to the zitadel secret under "admin-username" so operators can discover it
-    # without reading the docs. Only effective on first install, changing after
+    # Email address of the initial Zitadel admin account. It is not a login name: sign in as
+    # admin@zitadel.<ingress.hosts.auth>, or admin@zitadel.<zitadel.config.ExternalDomain> when that is
+    # set. Only effective on first install, changing after
     # install has no effect (Zitadel FirstInstance config only runs once).
-    # -- Email for the initial Zitadel admin account (first install only)
+    # -- Email of the initial Zitadel admin account, not its login name (first install only)
     adminUsername: "admin@stackweaver.local"
+    # -- Require the initial administrator to change the password at first sign-in (first install only).
+    adminPasswordChangeRequired: true
     resources:
       requests:
         cpu: 50m

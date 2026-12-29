@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/component: zitadel
 data:
   defaults.yaml: |
-    ExternalDomain: {{ if .Values.zitadel.config.ExternalDomain }}{{ .Values.zitadel.config.ExternalDomain }}{{ else }}{{ .Values.ingress.hosts.auth }}{{ end }}
+    ExternalDomain: {{ include "stackweaver.zitadel.externalDomain" . }}
     ExternalPort: {{ if .Values.zitadel.config.ExternalPort }}{{ .Values.zitadel.config.ExternalPort }}{{ else }}{{ ternary 443 80 .Values.ingress.tls.enabled }}{{ end }}
     ExternalSecure: {{ if hasKey .Values.zitadel.config "ExternalSecure" }}{{ .Values.zitadel.config.ExternalSecure }}{{ else }}{{ .Values.ingress.tls.enabled }}{{ end }}
     TLS:
@@ -27,25 +27,7 @@ data:
     # The database connection (Database.Postgres.DSN) comes from a second configuration file the
     # database-config init container writes from the PostgreSQL Secret, with every value quoted.
 
-    # Allow Zitadel's outgoing HTTP calls (Actions V2 targets, IdP discovery)
-    # to reach internal/cluster-local URLs - Zitadel → API SSO group-sync
-    # webhooks call an in-cluster ClusterIP (10.0.0.0/8 on most clusters).
-    # Zitadel ≥4.15.2 routes ALL such calls through a global
-    # HTTPClient.DenyList that blocks RFC1918 + loopback by default; the older
-    # Executions.DenyList is deprecated and MERGES INTO it, so clearing only
-    # that list allows nothing (zitadel/zitadel#12326 - no allowlist exists).
-    # We therefore override the deny list itself: private/loopback entries are
-    # dropped, while the cloud-metadata (169.254.0.0/16 - AWS/GCP/Azure
-    # 169.254.169.254) and special-range guards are kept, since those are the
-    # high-value SSRF targets and are never legitimate endpoints in-cluster.
-    HTTPClient:
-      DenyList:
-        - "0.0.0.0/8"       # Unspecified IPv4 / local routing trick
-        - "100.64.0.0/10"   # Carrier-Grade NAT space
-        - "169.254.0.0/16"  # Link-local incl. cloud metadata endpoints
-        - "198.18.0.0/15"   # Benchmark ranges
-        - "::/128"          # Unspecified IPv6
-        - "fe80::/10"       # IPv6 link-local (metadata equivalent)
+    # The deny-list init container writes HTTPClient.DenyList at pod startup.
 
     DefaultInstance:
       LoginPolicy:
@@ -87,7 +69,7 @@ data:
             Address: {{ .Values.zitadel.init.adminUsername }}
             Verified: true
           # Password injected via ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD env var
-          PasswordChangeRequired: false
+          PasswordChangeRequired: {{ if hasKey .Values.zitadel.init "adminPasswordChangeRequired" }}{{ .Values.zitadel.init.adminPasswordChangeRequired }}{{ else }}true{{ end }}
         Machine:
           Machine:
             Username: admin

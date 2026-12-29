@@ -316,6 +316,11 @@ Zitadel external issuer URL (browser-reachable). Used by the backend for OIDC
 iss-claim validation and surfaced in NOTES; the SPA does no client-side iss
 validation, so this is not injected into the frontend env.js.
 */}}
+{{/* The domain the bundled Zitadel serves. Its first organization's logins end in "zitadel." and it. */}}
+{{- define "stackweaver.zitadel.externalDomain" -}}
+{{- .Values.zitadel.config.ExternalDomain | default .Values.ingress.hosts.auth }}
+{{- end }}
+
 {{- define "stackweaver.zitadel.issuer" -}}
 {{- if .Values.zitadel.bundled }}
 {{- $scheme := ternary "https" "http" .Values.ingress.tls.enabled }}
@@ -649,26 +654,95 @@ Include with nindent inside a volumeMounts: list.
 {{- end }}
 {{- end }}
 
-{{/*
-Whether the secrets-init bootstrap hook is needed at all.
+{{/* The chart-managed Secrets supplied to the bootstrap Job and its Role. */}}
+{{- define "stackweaver.secretsInit.specs" -}}
+{{- $secretSpecs := list }}
+{{- if not .Values.secrets.postgresql.secretName }}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.postgresql" .)
+    "data" (list
+      (dict "key" .Values.secrets.postgresql.keys.password "gen" "alnum" "len" 24)
+    )) }}
+{{- end }}
+{{- if and (not .Values.secrets.storage.secretName) (eq (.Values.storage.auth | default "credentials") "credentials") }}
+{{/* Garage requires key IDs in GK + 24 hex and 64-hex secret keys. */}}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.storage" .)
+    "data" (list
+      (dict "key" .Values.secrets.storage.keys.accessKey "gen" "hex" "len" 24 "prefix" "GK")
+      (dict "key" .Values.secrets.storage.keys.secretKey "gen" "hex" "len" 64)
+    )) }}
+{{- end }}
+{{- if .Values.garage.enabled }}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (printf "%s-garage" (include "stackweaver.fullname" .))
+    "data" (list
+      (dict "key" "rpc-secret" "gen" "hex" "len" 64)
+      (dict "key" "admin-token" "gen" "alnum" "len" 32)
+      (dict "key" "metrics-token" "gen" "alnum" "len" 32)
+    )) }}
+{{- end }}
+{{- if and .Values.redis.enabled (not .Values.secrets.redis.secretName) }}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.redis" .)
+    "data" (list
+      (dict "key" .Values.secrets.redis.keys.password "gen" "alnum" "len" 32)
+    )) }}
+{{- end }}
+{{- if not .Values.secrets.encryption.secretName }}
+{{/* 32-byte key as a 64-char hex string. */}}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.encryption" .)
+    "data" (list
+      (dict "key" .Values.secrets.encryption.keys.key "gen" "hex" "len" 64)
+    )) }}
+{{- end }}
+{{- if not .Values.secrets.zitadel.secretName }}
+{{/* masterkey must be exactly 32 chars; the admin password carries the "!1A"
+     suffix so it satisfies Zitadel's complexity policy. The six placeholders
+     start empty and are patched later by zitadel-init. */}}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.zitadel" .)
+    "data" (list
+      (dict "key" .Values.secrets.zitadel.keys.masterkey "gen" "alnum" "len" 32)
+      (dict "key" .Values.secrets.zitadel.keys.adminPassword "gen" "alnum" "len" 16 "suffix" "!1A")
+      (dict "key" .Values.secrets.zitadel.keys.adminUsername "value" .Values.zitadel.init.adminUsername)
+      (dict "key" .Values.secrets.zitadel.keys.clientId "value" "")
+      (dict "key" .Values.secrets.zitadel.keys.clientSecret "value" "")
+      (dict "key" .Values.secrets.zitadel.keys.loginServiceUserToken "value" "")
+      (dict "key" .Values.secrets.zitadel.keys.webhookIdpSyncKey "value" "")
+      (dict "key" .Values.secrets.zitadel.keys.webhookComplementTokenKey "value" "")
+    )) }}
+{{- end }}
+{{- if not .Values.secrets.hosted.secretName }}
+{{/* The hosted launchers' registration secret: a tfe- token of 64 hex characters, the shape the
+     API's key verifier accepts (#933). */}}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.hosted" .)
+    "data" (list
+      (dict "key" .Values.secrets.hosted.keys.secret "gen" "hex" "len" 64 "prefix" "tfe-")
+    )) }}
+{{- end }}
+{{- if not .Values.secrets.oidc.secretName }}
+{{/* RSA-2048 private key (PKCS#1 PEM) shared by api + both runners so
+     workload-identity tokens verify against the API's published JWKS. */}}
+{{- $secretSpecs = append $secretSpecs (dict
+    "name" (include "stackweaver.secrets.oidc" .)
+    "data" (list
+      (dict "key" .Values.secrets.oidc.keys.signingKey "gen" "rsa-pem" "bits" 2048)
+    )) }}
+{{- end }}
+{{- $secretSpecs | toJson }}
+{{- end }}
 
-Emits "true" when at least one Secret is chart-managed, i.e. the user has not
-supplied a secretName for it (and, for storage, credential auth is in use).
-When every secret is brought by the user, neither the Job nor its RBAC is
-rendered - that makes bring-your-own an airtight, zero-image-dependency install
-path for air-gapped clusters, not just a "the Job will no-op" promise.
-*/}}
-{{- define "stackweaver.secretsInit.needed" -}}
-{{- $needed := false -}}
-{{- if not .Values.secrets.postgresql.secretName }}{{- $needed = true -}}{{- end }}
-{{- if and (not .Values.secrets.storage.secretName) (eq (.Values.storage.auth | default "credentials") "credentials") }}{{- $needed = true -}}{{- end }}
-{{- if .Values.garage.enabled }}{{- $needed = true -}}{{- end }}
-{{- if and .Values.redis.enabled (not .Values.secrets.redis.secretName) }}{{- $needed = true -}}{{- end }}
-{{- if not .Values.secrets.encryption.secretName }}{{- $needed = true -}}{{- end }}
-{{- if not .Values.secrets.zitadel.secretName }}{{- $needed = true -}}{{- end }}
-{{- if not .Values.secrets.oidc.secretName }}{{- $needed = true -}}{{- end }}
-{{- if not .Values.secrets.hosted.secretName }}{{- $needed = true -}}{{- end }}
-{{- if $needed }}true{{- end }}
+{{/* Bootstrap RBAC is installed before the Job and cleaned up after a successful hook. */}}
+{{- define "stackweaver.secretsInit.rbacAnnotations" -}}
+argocd.argoproj.io/hook: PreSync
+argocd.argoproj.io/sync-wave: "-5"
+argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+helm.sh/hook: pre-install,pre-upgrade
+helm.sh/hook-weight: "-5"
+helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 {{- end }}
 
 {{/* The frontend's base path: empty, or a clean path such as /stack. The operator sets it; request
@@ -725,7 +799,7 @@ rewrite ^{{ $base }}(/.*)$ $1 last;
      that fits every cluster, so the operator names each one, or accepts the cluster's own runtime. */}}
 {{- define "stackweaver.launcher.hostedStrictGuard" -}}
 {{- if .Values.launcher.hostedStrict }}
-{{- if eq (include "stackweaver.launcher.jobNamespace" .) .Release.Namespace }}
+{{- if or (not .Values.launcher.jobNamespace) (eq .Values.launcher.jobNamespace .Release.Namespace) }}
 {{- fail (printf "launcher.hostedStrict needs launcher.jobNamespace set to a namespace other than the release namespace %q: job pods run tenant code and must not share the namespace of the platform's own pods and Secrets" .Release.Namespace) }}
 {{- end }}
 {{- if not .Values.launcher.clusterCIDRs }}
@@ -733,6 +807,9 @@ rewrite ^{{ $base }}(/.*)$ $1 last;
 {{- end }}
 {{- if not (or .Values.launcher.runtimeClassName (eq (toString .Values.launcher.acceptDefaultRuntime) "true")) }}
 {{- fail "launcher.hostedStrict needs launcher.runtimeClassName: name a sandboxed runtime such as gvisor or kata, or set launcher.acceptDefaultRuntime=true to run job pods of all organizations under the cluster's default runtime" }}
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+{{- fail "launcher.hostedStrict needs networkPolicy.enabled=true: configure networkPolicy.kubernetesAPI.cidrs and, when ingress is enabled, networkPolicy.ingressFrom" }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -748,9 +825,26 @@ rewrite ^{{ $base }}(/.*)$ $1 last;
 {{- if eq $d "kubernetes" }}true{{ end }}
 {{- end }}
 
-{{/* The namespace job pods run in: launcher.jobNamespace, else the release's. */}}
+{{/* A fresh Kubernetes-driver install defaults to a dedicated job namespace. */}}
 {{- define "stackweaver.launcher.jobNamespace" -}}
-{{- .Values.launcher.jobNamespace | default .Release.Namespace }}
+{{- $ns := .Values.launcher.jobNamespace -}}
+{{- if ne .Values.launcher.driver "kubernetes" -}}
+{{- $ns | default .Release.Namespace -}}
+{{- else -}}
+{{- $default := printf "%s-jobs" .Release.Namespace -}}
+{{- $suggested := $default -}}
+{{- if gt (len $suggested) 63 -}}
+{{- $suggested = "sw-jobs" -}}
+{{- end -}}
+{{- if gt (len ($ns | default $default)) 63 -}}
+{{- fail (printf "set launcher.jobNamespace to a shorter name of at most 63 characters, for example launcher.jobNamespace=%s" $suggested) -}}
+{{- end -}}
+{{- $sameNamespace := and (eq $ns .Release.Namespace) (not .Values.launcher.hostedStrict) (not .Values.networkPolicy.enabled) -}}
+{{- if or $sameNamespace (and (not $ns) (or .Release.IsUpgrade (eq (toString .Values.launcher.createJobNamespace) "false"))) -}}
+{{- fail (printf "set launcher.jobNamespace=%s and launcher.createJobNamespace=true for a chart-managed namespace. For a namespace you manage, set launcher.jobNamespace to its name and launcher.createJobNamespace=false" $suggested) -}}
+{{- end -}}
+{{- $ns | default $default -}}
+{{- end -}}
 {{- end }}
 
 {{/*
