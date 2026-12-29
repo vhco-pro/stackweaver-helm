@@ -1,0 +1,5 @@
+# Synthetic pod and Service ranges for rendering the launcher network policy.
+launcher:
+  clusterCIDRs:
+    - 10.244.0.0/16
+    - 10.96.0.0/12
