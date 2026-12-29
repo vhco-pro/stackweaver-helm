@@ -711,7 +711,7 @@ zitadel:
     repository: ghcr.io/zitadel/zitadel
     # -- Zitadel release the chart is tested with. Zitadel does not support moving to an older
     # release: when the running Zitadel is newer, set this to its version
-    tag: v4.22.1
+    tag: v4.23.2
   resources:
     requests:
       cpu: 500m
