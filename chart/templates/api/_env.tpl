@@ -191,13 +191,10 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 - name: CORS_EXTRA_ORIGINS
   value: {{ .Values.api.corsExtraOrigins | quote }}
 {{- end }}
-# ── Client-IP attribution (#597) ──
-# Without trusted proxies, c.ClientIP() is the ingress pod for every
-# request: one shared per-IP rate bucket for the whole deployment and
-# collapsed per-IP security keying. Empty value omits the env var, so
-# the API falls back to its hardened trust-no-proxies default.
-# TRUSTED_PROXY_HOPS is the number of proxies in front of the API; the API
-# reads the header at most that many entries from the right.
+{{- /* An explicit empty string uses the address of the connection for client attribution. */}}
+{{- if and .Release.IsUpgrade (kindIs "invalid" .Values.api.trustedProxies) (not (hasKey .Values.api.env "TRUSTED_PROXIES")) }}
+{{- fail "set api.trustedProxies to your forwarding proxies' IP addresses or CIDRs, for example --set-string api.trustedProxies=10.42.0.0/16, or use --set-string api.trustedProxies= to use the address of the connection" }}
+{{- end }}
 {{- if .Values.api.trustedProxies }}
 {{- $hops := .Values.api.trustedProxyHops }}
 {{- if or (not (regexMatch "^[0-9]+$" (toString $hops))) (lt (int $hops) 1) }}

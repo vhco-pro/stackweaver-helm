@@ -23,6 +23,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
+      terminationGracePeriodSeconds: {{ .Values.orchestrator.terminationGracePeriodSeconds }}
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
       securityContext:
@@ -39,6 +40,9 @@ spec:
                 - ALL
             seccompProfile:
               type: RuntimeDefault
+          ports:
+            - name: health
+              containerPort: {{ .Values.orchestrator.healthPort }}
           env:
             {{- include "stackweaver.env.merge" (dict "chart" (include "stackweaver.orchestrator.chartEnv" .) "overrides" .Values.orchestrator.env) | nindent 12 }}
           volumeMounts:
@@ -51,6 +55,27 @@ spec:
             {{- end }}
             {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
             {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" true) | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: {{ .Values.orchestrator.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.orchestrator.startupProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.orchestrator.startupProbe.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: {{ .Values.orchestrator.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.orchestrator.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.orchestrator.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: {{ .Values.orchestrator.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.orchestrator.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.orchestrator.readinessProbe.failureThreshold }}
           resources:
             {{- toYaml .Values.orchestrator.resources | nindent 12 }}
       volumes:

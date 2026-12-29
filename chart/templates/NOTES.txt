@@ -14,6 +14,27 @@ Access the application by port-forwarding:
   kubectl port-forward svc/{{ include "stackweaver.fullname" . }}-api 8022:{{ .Values.api.port }}
 {{- end }}
 
+{{- /*
+A restore under another release name reads none of the restored Secrets. Only the default name is looked
+for, by its name: an installer may always read one Secret, because it creates the bootstrap Role with that
+right, but not always list them, and a refused lookup fails the installation.
+*/}}
+{{- if and .Release.IsInstall (not .Values.secrets.encryption.secretName) (ne (include "stackweaver.fullname" .) "stackweaver") }}
+{{- if lookup "v1" "Secret" .Release.Namespace "stackweaver-encryption" }}
+
+── WARNING: another installation in this namespace ──
+
+This namespace already holds stackweaver-encryption, the encryption Secret of an
+installation named "stackweaver". This release did not use it: it is a new, empty
+installation beside that one.
+
+If you meant to restore that installation, uninstall this release and install it
+again with:
+  --set fullnameOverride=stackweaver
+The Secrets and volume claims named "stackweaver-..." stay when you uninstall.
+{{- end }}
+{{- end }}
+
 ── Secrets ──
 
 {{- if or (not .Values.secrets.postgresql.secretName) (and .Values.redis.enabled (not .Values.secrets.redis.secretName)) (not .Values.secrets.storage.secretName) (not .Values.secrets.encryption.secretName) (not .Values.secrets.zitadel.secretName) }}
@@ -78,7 +99,15 @@ The zitadel-init Job will run automatically and:
   5. Trigger rolling restarts of the API and frontend
 
 No manual steps are required. To monitor progress:
-  kubectl logs -f job/{{ include "stackweaver.fullname" . }}-zitadel-init
+  kubectl logs -f deployment/{{ include "stackweaver.fullname" . }}-zitadel -c zitadel-init -n {{ .Release.Namespace }}
+
+── First sign-in ──
+
+The administrator of a first installation signs in as:
+  admin@zitadel.{{ include "stackweaver.zitadel.externalDomain" . }}
+
+The address in zitadel.init.adminUsername is that account's email, not a login
+name. An upgrade does not change the account.
 {{- end }}
 
 Platform administrators are set by `platform.admins` (by default the bundled

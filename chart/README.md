@@ -113,6 +113,10 @@ When `secrets.<component>.secretName` is empty (the default), a bootstrap Job cr
 - Are preserved on `helm uninstall` (the Job creates them, so they are not part of the release)
 - Use sensible key names (`password`, `access-key`, `secret-key`, `encryption-key`, `masterkey`, etc.)
 
+The Job runs under its own ServiceAccount and can read the Secrets listed in its bootstrap spec.
+Helm and Argo CD clean up that ServiceAccount and its Role and RoleBinding after a successful hook.
+If you supply every Secret, the chart omits the Job and its ServiceAccount, Role and RoleBinding.
+
 The main auto-generated secrets:
 
 | Secret Name | Keys | Description |
@@ -319,7 +323,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.startupProbe.periodSeconds | int | `10` | Seconds between startup checks of `/livez` |
 | api.startupProbe.timeoutSeconds | int | `5` | Seconds each startup check may take |
 | api.tolerations | list | `[]` |  |
-| api.trustedProxies | string | `"10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"` | Proxy CIDRs or addresses the API trusts for `X-Forwarded-For` client-IP attribution (comma-separated). Behind an ingress the API's direct peer is the ingress pod, so without this every request shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment). The RFC1918 default trusts any in-cluster peer to state the client address; to narrow it, set this to your ingress controller's pod or node addresses, or to "" to trust no proxies (client IP = direct peer, restoring the shared-bucket behavior). The API does not start with an entry that is not a CIDR or an address. |
+| api.trustedProxies | string | `nil` | Comma-separated proxy IP addresses or CIDRs for `X-Forwarded-For` client-IP attribution. On install the API uses the address of the connection by default. Set this to the ingress controller's addresses for per-client rate limits behind an ingress. On upgrade, supply the addresses or set an explicit empty string to use the address of the connection. |
 | api.trustedProxyHops | int | `1` | Number of proxies between clients and the API that add to `X-Forwarded-For`. The API takes the client address at most that many entries from the right of the header. `1` fits one ingress controller; with an HTTP load balancer or CDN in front of an ingress controller that keeps the header, set `2` and make sure `api.trustedProxies` covers both. Used only with `api.trustedProxies`; a whole number of 1 or more. |
 | azureDevOps.clientId | string | `""` | Application (client) ID of the Microsoft Entra app registration. Requires `secrets.azureDevOps.secretName` |
 | azureDevOps.redirectUri | string | `""` | Redirect URI of the app registration. Empty uses `<app URL>/vcs/azure-devops/callback` |
@@ -376,7 +380,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.acceptDefaultRuntime | bool | `false` | Under `hostedStrict`, accept the cluster's default runtime for job pods in place of a `runtimeClassName`: jobs of different organizations can then share the kernel of a node |
 | launcher.affinity | object | `{}` |  |
 | launcher.clusterCIDRs | list | `[]` | Every pod and Service range of the cluster, IPv4 and IPv6: job pods may not reach them (the API and DNS stay open). Required with `driver: kubernetes`, for example `[10.244.0.0/16, 10.96.0.0/12]` |
-| launcher.createJobNamespace | bool | `false` | Create `jobNamespace`, enforcing the restricted Pod Security Standard |
+| launcher.createJobNamespace | bool | `nil` | Create the job namespace with the restricted Pod Security Standard. When unset, the chart creates the namespace only if it chose the name. Set true to create an explicitly named namespace, or false if you manage the namespace separately. |
 | launcher.driver | string | `"kubernetes"` | Where jobs run: `kubernetes` (a pod per job in its engine's job image) or `inprocess` (one launcher Deployment per engine, running each job inside its pod, from that engine's job image). Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace |
 | launcher.env | object | `{}` | Extra environment variables of the launcher. Set job identity with `platformIdentity.mode` and `launcher.jobUID`. |
 | launcher.extraJobEgress | list | `[]` | Extra egress rules (NetworkPolicy `to` and `ports`) for job pods, appended as given: a destination inside clusterCIDRs, or under hostedStrict any private address, that jobs must reach, such as an internal registry |
@@ -389,7 +393,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.hostedIdentity.serviceAccount.annotations | object | `{}` | Its annotations, such as `azure.workload.identity/client-id` (required for Azure) |
 | launcher.hostedIdentity.serviceAccount.create | bool | `true` | Create the ServiceAccount in the job namespace; false when it is declared elsewhere |
 | launcher.hostedIdentity.serviceAccount.name | string | `"stackweaver-hosted-identity"` | The ServiceAccount hosted job pods run as when they select the binding |
-| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network, and close every private address range to job pods (the SaaS setting). Requires `jobNamespace` apart from the release namespace, `clusterCIDRs`, and `runtimeClassName` or `acceptDefaultRuntime` |
+| launcher.hostedStrict | bool | `false` | Refuse the in-process driver and the host-identity network, and close every private address range to job pods (the SaaS setting). Requires `networkPolicy.enabled`, `jobNamespace` apart from the release namespace, `clusterCIDRs`, and `runtimeClassName` or `acceptDefaultRuntime` |
 | launcher.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | launcher.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-launcher"` | Launcher image repository |
 | launcher.image.tag | string | `"latest"` | Launcher image tag |
@@ -401,7 +405,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.jobImages.opentofu.tag | string | `"latest"` | OpenTofu job image tag |
 | launcher.jobImages.pullPolicy | string | `"Always"` | When job pods pull their job image: `Always` (a moved tag runs its current image), `IfNotPresent` or `Never` |
 | launcher.jobImages.pullSecrets | list | `[]` | dockerconfigjson Secrets (`- name: <secret>`) the launcher pulls private job images with, mounted into the launcher pod and copied per job into the job namespace; empty uses `global.imagePullSecrets` |
-| launcher.jobNamespace | string | `""` | Namespace job pods run in; empty uses the release namespace |
+| launcher.jobNamespace | string | `""` | Namespace for Kubernetes job pods. A fresh install with an empty value creates `<release namespace>-jobs`. Set an explicit namespace for Helm upgrades and for `networkPolicy.enabled`. Use a namespace other than the release namespace. |
 | launcher.jobUID | int | `1001` | UID, GID and volume group of Kubernetes job pods in fixed mode |
 | launcher.keepFailedJobsFor | string | `""` | How long a failed job's pod is kept for inspection (`30m`); empty keeps none |
 | launcher.maxConcurrentJobs | int | `8` | Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own |
@@ -432,16 +436,29 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | orchestrator.env | object | `{}` |  |
 | orchestrator.githubApp.id | string | `""` |  |
 | orchestrator.githubApp.name | string | `""` |  |
+| orchestrator.healthPort | int | `9090` | Port of the orchestrator's `/livez` and `/readyz`. One value sets the container port, the `ORCHESTRATOR_HEALTH_PORT` environment variable and the three probes. |
 | orchestrator.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | orchestrator.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-orchestrator"` | Orchestrator image repository |
 | orchestrator.image.tag | string | `"latest"` | Orchestrator image tag |
+| orchestrator.livenessProbe.failureThreshold | int | `3` | Failed liveness checks before the container is restarted. Keep failureThreshold * periodSeconds well inside `stallAfter`, so the orchestrator's own exit normally comes first. |
+| orchestrator.livenessProbe.periodSeconds | int | `20` | Seconds between liveness checks of `/livez` |
+| orchestrator.livenessProbe.timeoutSeconds | int | `5` | Seconds each liveness check may take |
 | orchestrator.nodeSelector | object | `{}` |  |
 | orchestrator.podAnnotations | object | `{}` |  |
+| orchestrator.readinessProbe.failureThreshold | int | `3` | Failed readiness checks before the pod is marked not ready |
+| orchestrator.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (the database answers and the schema is ready) |
+| orchestrator.readinessProbe.timeoutSeconds | int | `5` | Seconds each readiness check may take |
 | orchestrator.replicas | int | `1` | Orchestrator replica count |
 | orchestrator.resources.limits.cpu | string | `"500m"` |  |
 | orchestrator.resources.limits.memory | string | `"512Mi"` |  |
 | orchestrator.resources.requests.cpu | string | `"100m"` |  |
 | orchestrator.resources.requests.memory | string | `"128Mi"` |  |
+| orchestrator.stallAfter | string | `"5m"` | How long a loop of the orchestrator may make no progress before the process exits with status 3 and Kubernetes restarts it (`ORCHESTRATOR_STALL_AFTER`, a duration of at least 1m) |
+| orchestrator.startTimeout | string | `"60s"` | How long connecting to Redis and the database may take before the process exits with status 1 (`ORCHESTRATOR_START_TIMEOUT`, a duration) |
+| orchestrator.startupProbe.failureThreshold | int | `12` | Failed startup checks before the container is restarted |
+| orchestrator.startupProbe.periodSeconds | int | `5` | Seconds between startup checks of `/livez` |
+| orchestrator.startupProbe.timeoutSeconds | int | `3` | Seconds each startup check may take |
+| orchestrator.terminationGracePeriodSeconds | int | `30` | Seconds Kubernetes waits after a stop signal before it kills the container. The orchestrator drains within 10 seconds, so keep this at least 20 above that. |
 | orchestrator.tolerations | list | `[]` |  |
 | platform.admins | list | `[]` | Email addresses of the deployment-declared platform administrators. Empty means the bundled Zitadel's `zitadel.init.adminUsername`; with an external Zitadel (`zitadel.bundled: false`) set this, or nobody is a platform administrator. A declared administrator cannot be removed from inside Stackweaver. Declare only addresses you control at every identity provider this installation signs people in with. |
 | platform.organizationCreation | string | `"everyone"` | Who may create organizations: `everyone` or `platform-admins` |
@@ -553,13 +570,15 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | zitadel.bundled | bool | `true` | Deploy bundled Zitadel (`false` uses `zitadel.external`) |
 | zitadel.config.accessTokenLifetime | string | `"1h"` | OIDC access token lifetime. Seeds a new instance and is re-applied to an existing one by the reconcile Job on every install and upgrade (bundled Zitadel only) |
 | zitadel.config.idTokenLifetime | string | `"12h"` | OIDC ID token lifetime |
+| zitadel.config.outboundAllow | list | `nil` | Private destinations that bundled Zitadel may call in addition to the API Service. List hostnames, IP addresses or CIDRs. Hostnames resolve at Zitadel pod startup. Link-local ranges always stay closed. On upgrade, supply a list, or [] for the API Service alone. |
 | zitadel.config.refreshTokenExpiration | string | `"2160h"` | Refresh token absolute expiration |
 | zitadel.config.refreshTokenIdleExpiration | string | `"720h"` | Refresh token idle expiration |
 | zitadel.external.internalAddr | string | `""` | External Zitadel in-cluster address for gRPC/HTTP calls |
 | zitadel.external.issuer | string | `""` | External Zitadel public issuer URL (when `bundled=false`) |
 | zitadel.image.repository | string | `"ghcr.io/zitadel/zitadel"` |  |
 | zitadel.image.tag | string | `"v4.23.2"` | Zitadel release the chart is tested with. Zitadel does not support moving to an older release: when the running Zitadel is newer, set this to its version |
-| zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email for the initial Zitadel admin account (first install only) |
+| zitadel.init.adminPasswordChangeRequired | bool | `true` | Require the initial administrator to change the password at first sign-in (first install only). |
+| zitadel.init.adminUsername | string | `"admin@stackweaver.local"` | Email of the initial Zitadel admin account, not its login name (first install only) |
 | zitadel.init.image.pullPolicy | string | `""` | Pull policy; empty means `Always` for the `latest` tag and `IfNotPresent` for any other tag |
 | zitadel.init.image.repository | string | `"ghcr.io/vhco-pro/stackweaver-zitadel-init"` |  |
 | zitadel.init.image.tag | string | `"latest"` |  |

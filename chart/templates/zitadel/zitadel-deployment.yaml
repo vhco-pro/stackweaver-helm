@@ -1,4 +1,11 @@
 {{- if .Values.zitadel.bundled }}
+{{- $outbound := .Values.zitadel.config.outboundAllow }}
+{{- if and .Release.IsUpgrade (kindIs "invalid" $outbound) }}
+{{- fail "set zitadel.config.outboundAllow to the private destinations Zitadel calls, or use --set-json 'zitadel.config.outboundAllow=[]' for the Stackweaver API Service alone" }}
+{{- end }}
+{{- if and (not (kindIs "invalid" $outbound)) (not (kindIs "slice" $outbound)) }}
+{{- fail "zitadel.config.outboundAllow must be a list of hostnames, IP addresses or CIDRs, or [] for the Stackweaver API Service alone" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -81,6 +88,28 @@ spec:
               mountPath: /zitadel-db
             {{- include "stackweaver.customCA.volumeMount" . | nindent 12 }}
             {{- include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false) | nindent 12 }}
+        - name: deny-list
+          image: "{{ .Values.zitadel.init.image.repository }}:{{ .Values.zitadel.init.image.tag }}"
+          imagePullPolicy: {{ include "stackweaver.imagePullPolicy" .Values.zitadel.init.image }}
+          securityContext:
+            {{- include "stackweaver.restrictedContainer" . | nindent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          env:
+            - name: ZITADEL_INIT_MODE
+              value: deny-list
+            - name: ZITADEL_DENY_LIST_ALLOW
+              value: {{ prepend ($outbound | default list) (printf "%s-api" (include "stackweaver.fullname" .)) | join "," | quote }}
+            - name: ZITADEL_DENY_LIST_PATH
+              value: /zitadel-db/deny-list.yaml
+          volumeMounts:
+            - name: zitadel-db
+              mountPath: /zitadel-db
       containers:
         - name: zitadel
           image: "{{ .Values.zitadel.image.repository }}:{{ .Values.zitadel.image.tag }}"
@@ -92,6 +121,8 @@ spec:
             - /etc/zitadel/defaults.yaml
             - --config
             - /zitadel-db/database.yaml
+            - --config
+            - /zitadel-db/deny-list.yaml
             - --steps
             - /etc/zitadel/init-steps.yaml
             - --masterkey
@@ -201,10 +232,16 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
+            - name: K8S_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: K8S_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
             - name: K8S_API_DEPLOYMENT
               value: {{ include "stackweaver.fullname" . }}-api
-            - name: K8S_FRONTEND_DEPLOYMENT
-              value: {{ include "stackweaver.fullname" . }}-frontend
             # Secret key name overrides
             - name: K8S_KEY_CLIENT_ID
               value: {{ .Values.secrets.zitadel.keys.clientId }}
