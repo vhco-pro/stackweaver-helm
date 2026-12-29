@@ -366,6 +366,45 @@ App external origin.
 {{- end }}
 
 {{/*
+The VCS settings that the API and the orchestrator share. A value the processes would ignore with a
+warning fails the render instead.
+*/}}
+{{- define "stackweaver.env.vcs" -}}
+{{- if not (kindIs "bool" .Values.vcsPolling.enabled) }}
+{{- fail "vcsPolling.enabled must be true or false, not a string" }}
+{{- end }}
+{{- if not (regexMatch "^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$" (toString .Values.vcsPolling.interval)) }}
+{{- fail (printf "vcsPolling.interval must be a duration such as 60s or 5m, not %v" .Values.vcsPolling.interval) }}
+{{- end }}
+- name: STACKWEAVER_VCS_POLLING
+  value: {{ ternary "enabled" "disabled" .Values.vcsPolling.enabled | quote }}
+- name: STACKWEAVER_VCS_POLL_INTERVAL
+  value: {{ .Values.vcsPolling.interval | quote }}
+{{- $secret := .Values.secrets.azureDevOps }}
+{{- if and .Values.azureDevOps.clientId (not $secret.secretName) }}
+{{- fail "azureDevOps.clientId needs secrets.azureDevOps.secretName: create a Secret with the client secret and name it there" }}
+{{- end }}
+{{- if and $secret.secretName (not .Values.azureDevOps.clientId) }}
+{{- fail "secrets.azureDevOps.secretName needs azureDevOps.clientId, the client ID the secret belongs to" }}
+{{- end }}
+{{- if .Values.azureDevOps.clientId }}
+- name: AZURE_DEVOPS_CLIENT_ID
+  value: {{ .Values.azureDevOps.clientId | quote }}
+- name: AZURE_DEVOPS_CLIENT_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret.secretName }}
+      key: {{ $secret.keys.clientSecret }}
+{{- with .Values.azureDevOps.tenantId }}
+- name: AZURE_DEVOPS_TENANT_ID
+  value: {{ . | quote }}
+{{- end }}
+- name: AZURE_DEVOPS_REDIRECT_URI
+  value: {{ .Values.azureDevOps.redirectUri | default (printf "%s/vcs/azure-devops/callback" (include "stackweaver.frontend.url" .)) | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
 API external URL.
 */}}
 {{- define "stackweaver.api.url" -}}

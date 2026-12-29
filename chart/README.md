@@ -235,6 +235,23 @@ api:
 
 The GitHub App private key, webhook secret and OAuth client secret are provided via a pre-existing Secret referenced by `secrets.githubApp.secretName` (keys `private-key`, `webhook-secret` and `client-secret` by default). Connecting a GitHub App installation asks the person to authorize the App, so it needs the client ID and secret, and `<app URL>/vcs/github/authorized` must be registered as a Callback URL of the App.
 
+## Azure DevOps Integration
+
+```yaml
+azureDevOps:
+  clientId: 00000000-0000-0000-0000-000000000000
+  tenantId: 00000000-0000-0000-0000-000000000000
+secrets:
+  azureDevOps:
+    secretName: stackweaver-azure-devops
+```
+
+The API and the orchestrator both get these settings. The Secret holds the client secret of the Microsoft Entra app registration and the password for service hooks (keys `client-secret` and `webhook-secret` by default). Register `<app URL>/vcs/azure-devops/callback` as a redirect URI of the app. A name set in `api.env` or `orchestrator.env` wins over these values for that component.
+
+## VCS polling
+
+The orchestrator polls connected repositories for changes that no webhook delivers. `vcsPolling.interval` sets the time between two polls of a repository, and `vcsPolling.enabled: false` turns polling off.
+
 ## API metrics
 
 Set `api.metrics.enabled: true` to serve Prometheus metrics at `/metrics` on the API
@@ -304,6 +321,9 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.tolerations | list | `[]` |  |
 | api.trustedProxies | string | `"10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"` | Proxy CIDRs or addresses the API trusts for `X-Forwarded-For` client-IP attribution (comma-separated). Behind an ingress the API's direct peer is the ingress pod, so without this every request shares ONE per-IP rate-limit bucket (10 req/s on /auth for the whole deployment). The RFC1918 default trusts any in-cluster peer to state the client address; to narrow it, set this to your ingress controller's pod or node addresses, or to "" to trust no proxies (client IP = direct peer, restoring the shared-bucket behavior). The API does not start with an entry that is not a CIDR or an address. |
 | api.trustedProxyHops | int | `1` | Number of proxies between clients and the API that add to `X-Forwarded-For`. The API takes the client address at most that many entries from the right of the header. `1` fits one ingress controller; with an HTTP load balancer or CDN in front of an ingress controller that keeps the header, set `2` and make sure `api.trustedProxies` covers both. Used only with `api.trustedProxies`; a whole number of 1 or more. |
+| azureDevOps.clientId | string | `""` | Application (client) ID of the Microsoft Entra app registration. Requires `secrets.azureDevOps.secretName` |
+| azureDevOps.redirectUri | string | `""` | Redirect URI of the app registration. Empty uses `<app URL>/vcs/azure-devops/callback` |
+| azureDevOps.tenantId | string | `""` | Microsoft Entra tenant ID. Empty means `common`, for a multitenant app registration |
 | customCA.cert | string | `""` | Inline PEM-encoded CA cert(s); the chart creates a ConfigMap from this |
 | customCA.existingConfigMap | string | `""` | Pre-existing ConfigMap holding the CA cert (ignored when `existingSecret` is set) |
 | customCA.existingSecret | string | `""` | Pre-existing Secret holding the CA cert (highest priority) |
@@ -461,6 +481,9 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | redis.resources.limits.memory | string | `"256Mi"` |  |
 | redis.resources.requests.cpu | string | `"50m"` |  |
 | redis.resources.requests.memory | string | `"64Mi"` |  |
+| secrets.azureDevOps.keys.clientSecret | string | `"client-secret"` | Key holding the client secret of the Microsoft Entra app registration |
+| secrets.azureDevOps.keys.webhookSecret | string | `"webhook-secret"` | Key holding the password each service hook sends. The API refuses every delivery without it |
+| secrets.azureDevOps.secretName | string | `""` | Secret with the Azure DevOps client secret and webhook secret. Required with `azureDevOps.clientId` |
 | secrets.encryption.keys.key | string | `"encryption-key"` |  |
 | secrets.encryption.secretName | string | `""` | External encryption-key secret name; empty auto-generates a 32-byte hex key |
 | secrets.githubApp.keys.clientSecret | string | `"client-secret"` | Key holding the GitHub App's OAuth client secret. Connecting an installation asks the person to authorize the App and needs it, together with api.githubApp.clientId. |
@@ -525,6 +548,8 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | tofu.defaultVersion | string | `""` | Installation default OpenTofu version, used by every workspace whose workspace, project and organization set none. Empty = the version the published job image bakes; `latest` = the newest enabled, non-beta, non-deprecated catalogue version; or an exact version such as `1.13.1`. Before rolling the chart back to an image with an older engine, set this to the engine your workspaces last ran. |
 | tofu.releasesUrl | string | `""` | Base URL for OpenTofu release artifacts (empty = upstream GitHub releases) |
 | tofu.versionIndexUrl | string | `""` | URL of the OpenTofu version index (empty = https://get.opentofu.org/tofu/api.json) |
+| vcsPolling.enabled | bool | `true` | Poll connected repositories. With `false`, only webhooks start work from a change, and Generic Git connections notice nothing |
+| vcsPolling.interval | string | `"60s"` | Time between two polls of a repository, such as `60s` or `5m`. A value below `30s` is raised to `30s` |
 | zitadel.bundled | bool | `true` | Deploy bundled Zitadel (`false` uses `zitadel.external`) |
 | zitadel.config.accessTokenLifetime | string | `"1h"` | OIDC access token lifetime. Seeds a new instance and is re-applied to an existing one by the reconcile Job on every install and upgrade (bundled Zitadel only) |
 | zitadel.config.idTokenLifetime | string | `"12h"` | OIDC ID token lifetime |

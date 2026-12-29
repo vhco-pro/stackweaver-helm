@@ -166,6 +166,34 @@ secrets:
       # -- Key holding the GitHub App's OAuth client secret. Connecting an installation asks the
       # person to authorize the App and needs it, together with api.githubApp.clientId.
       clientSecret: client-secret
+  # Azure DevOps credentials (optional, for Azure DevOps VCS integration)
+  azureDevOps:
+    # -- Secret with the Azure DevOps client secret and webhook secret. Required with `azureDevOps.clientId`
+    secretName: ""
+    keys:
+      # -- Key holding the client secret of the Microsoft Entra app registration
+      clientSecret: client-secret
+      # -- Key holding the password each service hook sends. The API refuses every delivery without it
+      webhookSecret: webhook-secret
+# ── VCS Integration ───────────────────────────────────────────────────────────
+#
+# The API and the orchestrator both get these settings.
+#
+# Polling finds pushes, pull requests and tags that no webhook delivers.
+vcsPolling:
+  # -- Poll connected repositories. With `false`, only webhooks start work from a change, and Generic Git connections notice nothing
+  enabled: true
+  # -- Time between two polls of a repository, such as `60s` or `5m`. A value below `30s` is raised to `30s`
+  interval: "60s"
+# Azure DevOps integration (non-secret config). The orchestrator needs it as well as the API: it renews
+# a connection's token to poll repositories and to report on pull requests.
+azureDevOps:
+  # -- Application (client) ID of the Microsoft Entra app registration. Requires `secrets.azureDevOps.secretName`
+  clientId: ""
+  # -- Microsoft Entra tenant ID. Empty means `common`, for a multitenant app registration
+  tenantId: ""
+  # -- Redirect URI of the app registration. Empty uses `<app URL>/vcs/azure-devops/callback`
+  redirectUri: ""
 # ── Core Components ───────────────────────────────────────────────────────────
 
 # -- API (Go backend, port 8022) --

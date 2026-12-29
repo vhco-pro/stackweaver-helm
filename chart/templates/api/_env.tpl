@@ -151,6 +151,17 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
       key: {{ .Values.secrets.githubApp.keys.clientSecret }}
       optional: true
 {{- end }}
+# ── VCS polling and Azure DevOps ──
+{{- include "stackweaver.env.vcs" . | nindent 0 }}
+{{- if .Values.azureDevOps.clientId }}
+# Only the API receives service hook deliveries.
+- name: AZURE_DEVOPS_WEBHOOK_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.secrets.azureDevOps.secretName }}
+      key: {{ .Values.secrets.azureDevOps.keys.webhookSecret }}
+      optional: true
+{{- end }}
 # ── OIDC Workload Identity ──
 {{- if hasKey .Values.api.env "OIDC_ISSUER_URL" }}
 {{- /* api.env sets it below and wins over oidc.issuerUrl and the public default */}}
