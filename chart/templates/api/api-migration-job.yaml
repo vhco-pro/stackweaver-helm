@@ -9,6 +9,11 @@
 {{/* exist before the chart's own resources: rendering refuses the bundled   */}}
 {{/* PostgreSQL and a chart-managed custom CA. The API's own start still runs */}}
 {{/* the same migration under the same lock and finds nothing left.           */}}
+{{/* The migration checks the encryption key against stored objects, so the   */}}
+{{/* Job reads the object store with the API's settings and credentials. With */}}
+{{/* storage.auth=pod-identity or Azure workload identity those come from the */}}
+{{/* API's ServiceAccount, which must exist: enable the Job after a first     */}}
+{{/* Argo CD sync has created it.                                             */}}
 {{- if .Values.api.migrationJob.enabled }}
 {{- if .Values.postgresql.enabled }}
 {{- fail "api.migrationJob.enabled needs an external PostgreSQL: set postgresql.enabled=false, because Argo CD runs the Job before the bundled database exists" }}
@@ -40,15 +45,19 @@ spec:
       labels:
         {{- include "stackweaver.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: api-migrate
+        {{- if include "stackweaver.storage.workloadIdentity" . }}
+        azure.workload.identity/use: "true"
+        {{- end }}
     spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       restartPolicy: Never
-      {{- if .Values.serviceAccount.create }}
+      {{- $storageIdentity := or (include "stackweaver.storage.workloadIdentity" .) (eq (.Values.storage.auth | default "credentials") "pod-identity") }}
+      {{- if and .Values.serviceAccount.create (not $storageIdentity) }}
       {{- /* The chart's ServiceAccount does not exist yet on a first Argo CD sync, and the Job needs
              no Kubernetes API: it runs as the namespace's default account with no token. */}}
       automountServiceAccountToken: false
       {{- else }}
-      serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
+      serviceAccountName: {{ include "stackweaver.api.serviceAccountName" . }}
       {{- end }}
       securityContext:
         {{- include "stackweaver.api.podSecurityContext" . | nindent 8 }}
@@ -61,7 +70,7 @@ spec:
           securityContext:
             {{- include "stackweaver.api.containerSecurityContext" . | nindent 12 }}
           env:
-            {{- $chartEnv := printf "- name: LOG_LEVEL\n  value: info\n%s\n%s" (include "stackweaver.env.database" .) (include "stackweaver.env.encryption" .) }}
+            {{- $chartEnv := printf "- name: LOG_LEVEL\n  value: info\n%s\n%s\n%s" (include "stackweaver.env.database" .) (include "stackweaver.env.encryption" .) (include "stackweaver.env.storage" .) }}
             {{- include "stackweaver.env.merge" (dict "chart" $chartEnv "overrides" .Values.api.env) | nindent 12 }}
           {{- $mounts := printf "%s%s" (include "stackweaver.customCA.volumeMount" .) (include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false)) | trim }}
           {{- with $mounts }}

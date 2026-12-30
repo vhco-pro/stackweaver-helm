@@ -265,6 +265,9 @@ api:
   # hook. It needs an external PostgreSQL (`postgresql.enabled=false`) and, with a custom CA,
   # `customCA.existingSecret` or `customCA.existingConfigMap`. It leaves a database without a
   # recorded schema version to the API's own start. Upgrades through Argo CD need a full sync.
+  # It reads the object store as the API does. With `storage.auth=pod-identity` or Azure workload
+  # identity it runs as the API's ServiceAccount, so enable it after a first Argo CD sync has
+  # created that account.
   migrationJob:
     # -- Run the database migration in a pre-upgrade hook Job
     enabled: false
