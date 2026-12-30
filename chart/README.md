@@ -306,7 +306,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.port | int | `8022` | API listen port |
 | api.progressDeadlineSeconds | string | `""` | Deployment progress deadline in seconds; empty uses the startup budget plus 300 (1200 by default) |
 | api.readinessProbe.failureThreshold | int | `3` | Failed readiness checks before the pod leaves its Service |
-| api.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (object storage reached since start, and Postgres on a connection kept for the check) |
+| api.readinessProbe.periodSeconds | int | `10` | Seconds between readiness checks of `/readyz` (Postgres, on a connection kept for the check) |
 | api.readinessProbe.timeoutSeconds | int | `5` | Seconds each readiness check may take |
 | api.replicas | int | `1` | API replica count |
 | api.resources.limits.cpu | string | `"500m"` |  |
@@ -316,6 +316,8 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | api.server.host | string | `"0.0.0.0"` |  |
 | api.server.readTimeout | string | `"30s"` |  |
 | api.server.writeTimeout | string | `"30s"` |  |
+| api.serviceAccount.annotations | object | `{}` | Annotations of the API's own ServiceAccount. `azure.workload.identity/client-id` is required |
+| api.serviceAccount.name | string | `""` | Name of the API's own ServiceAccount; empty uses `<fullname>-api`. Required with `serviceAccount.create=false`, and never the shared account |
 | api.session.idleTimeout | string | `"1h"` | Sign a browser out after this long without user activity (NIST SP 800-63B-4, AAL2). |
 | api.session.livenessInterval | string | `"5m"` | How often a session is checked against Zitadel, so a user or organisation deactivated there, or a session ended there, is signed out here within this interval. |
 | api.session.maxLifetime | string | `"12h"` | Sign a browser out this long after sign-in, whatever its activity. |
@@ -556,8 +558,13 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | sso.oidcProvider.name | string | `""` | Display name on the login button (e.g. "Okta", "AWS Cognito") |
 | sso.oidcRemoveFromNonSsoTeams | bool | `false` | Remove users from non-SSO teams during sync |
 | sso.secretName | string | `""` | Pre-existing K8s Secret holding SSO client secret(s) |
-| storage.auth | string | `"credentials"` | Storage auth mode: `credentials` or `pod-identity` (IRSA/Workload Identity) |
-| storage.bucket | string | `"stackweaver"` | S3 bucket name for all platform data |
+| storage.auth | string | `"credentials"` | S3 auth mode: `credentials` or `pod-identity` (IRSA). Azure does not use it |
+| storage.azure.accountKeySecret.key | string | `"account-key"` | Key of the Secret that holds the account key |
+| storage.azure.accountKeySecret.name | string | `""` | Secret with the storage account key; empty signs in with workload identity. The key opens every container of the account |
+| storage.azure.accountName | string | `""` | Storage account name. Required with `storage.backend=azure` |
+| storage.azure.endpoint | string | `""` | Blob service address; empty uses `https://<accountName>.blob.core.windows.net`. Set it for a sovereign cloud |
+| storage.backend | string | `"s3"` | Storage backend: `s3` or `azure` |
+| storage.bucket | string | `"stackweaver"` | S3 bucket or Azure container for all platform data |
 | storage.endpoint | string | `""` | S3 endpoint URL (empty targets the bundled Garage service) |
 | storage.forcePathStyle | bool | `true` | Use path-style S3 addressing (required by Garage/MinIO) |
 | storage.region | string | `"garage"` | S3 region (`garage` for the bundled store) |

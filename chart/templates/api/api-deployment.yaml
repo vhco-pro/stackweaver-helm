@@ -21,13 +21,16 @@ spec:
       labels:
         {{- include "stackweaver.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: api
+        {{- if include "stackweaver.storage.workloadIdentity" . }}
+        azure.workload.identity/use: "true"
+        {{- end }}
       {{- with .Values.api.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
-      serviceAccountName: {{ include "stackweaver.serviceAccountName" . }}
+      serviceAccountName: {{ include "stackweaver.api.serviceAccountName" . }}
       securityContext:
         {{- include "stackweaver.api.podSecurityContext" . | nindent 8 }}
       {{- if .Values.zitadel.bundled }}
@@ -108,6 +111,8 @@ spec:
             periodSeconds: {{ .Values.api.readinessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.api.readinessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.api.readinessProbe.failureThreshold }}
+          {{- /* The last log line names the cause when the API refuses to start. */}}
+          terminationMessagePolicy: FallbackToLogsOnError
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}
       volumes:

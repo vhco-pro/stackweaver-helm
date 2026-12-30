@@ -37,7 +37,7 @@ The Secrets and volume claims named "stackweaver-..." stay when you uninstall.
 
 ── Secrets ──
 
-{{- if or (not .Values.secrets.postgresql.secretName) (and .Values.redis.enabled (not .Values.secrets.redis.secretName)) (not .Values.secrets.storage.secretName) (not .Values.secrets.encryption.secretName) (not .Values.secrets.zitadel.secretName) }}
+{{- if or (not .Values.secrets.postgresql.secretName) (and .Values.redis.enabled (not .Values.secrets.redis.secretName)) (and (or .Values.garage.enabled (and (eq (include "stackweaver.storage.backend" .) "s3") (eq (.Values.storage.auth | default "credentials") "credentials"))) (not .Values.secrets.storage.secretName)) (not .Values.secrets.encryption.secretName) (not .Values.secrets.zitadel.secretName) }}
 
 The secrets-init Job has created secrets for the components where you
 didn't provide an external secretName. It only ever creates missing
@@ -83,8 +83,17 @@ expires. Set azureDevOps and secrets.azureDevOps instead, which reach both.
 ── Upgrades ──
 
 Upgrades are forward-only. Before an upgrade, back up PostgreSQL and the
-object storage bucket: rolling back is a restore of both backups together
+object storage: rolling back is a restore of both backups together
 with the previous chart version, not a `helm rollback`.
+{{- end }}
+
+{{- if and .Values.garage.enabled (eq (include "stackweaver.storage.backend" .) "azure") }}
+
+── Garage beside Azure Blob Storage ──
+
+The API stores its objects in Azure. The bundled Garage still runs, unused, which
+is right while you move. Set garage.enabled=false when you no longer need it; its
+volume claims stay in the namespace.
 {{- end }}
 
 {{- if .Values.zitadel.bundled }}
