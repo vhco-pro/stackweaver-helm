@@ -12,7 +12,7 @@
 
 {{- /* Component peers, in the release namespace only. */}}
 {{- $peer := dict }}
-{{- range $c := concat $longRunning (list "zitadel-reconcile") }}
+{{- range $c := concat $longRunning (list "zitadel-reconcile" "api-migrate") }}
 {{- $_ := set $peer $c (include "stackweaver.netpol.peer" (dict "ctx" $ "component" $c) | fromJson) }}
 {{- end }}
 {{- $apiPort := .Values.api.port | int }}
@@ -129,7 +129,10 @@
 {{- $_ = set $in "redis" (list (dict "from" (list $peer.api $peer.orchestrator) "ports" (get $tcp "6379"))) }}
 {{- end }}
 {{- if .Values.garage.enabled }}
-{{- $_ = set $in "garage" (list (dict "from" (list $peer.api) "ports" (get $tcp "3900"))) }}
+{{- $from := list $peer.api }}
+{{- /* The migration Job checks the encryption key against stored objects. */}}
+{{- if .Values.api.migrationJob.enabled }}{{ $from = append $from (get $peer "api-migrate") }}{{ end }}
+{{- $_ = set $in "garage" (list (dict "from" $from "ports" (get $tcp "3900"))) }}
 {{- end }}
 {{- if .Values.zitadel.bundled }}
 {{- $_ = set $in "zitadel" (list (dict "from" (concat $ingressFrom (list $peer.api $peer.frontend (get $peer "zitadel-reconcile"))) "ports" (get $tcp "8080"))) }}
