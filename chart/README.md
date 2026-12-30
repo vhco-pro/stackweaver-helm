@@ -125,6 +125,7 @@ The main auto-generated secrets:
 | `<release>-redis` | `password` | Random 32-character password of the bundled Redis |
 | `<release>-storage` | `access-key`, `secret-key` | Garage-format key ID (`GK…`) + random 64-char secret |
 | `<release>-encryption` | `encryption-key` | 64-character hex key |
+| `<release>-encryption` | `encryption-key-previous` | Optional: the earlier keys, separated by commas, while you replace the key |
 | `<release>-zitadel` | `masterkey`, `admin-password`, plus 6 placeholder keys | 32-char masterkey, complex password |
 
 ### External Secrets (GitOps-Safe)
@@ -505,6 +506,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | secrets.azureDevOps.keys.webhookSecret | string | `"webhook-secret"` | Key holding the password each service hook sends. The API refuses every delivery without it |
 | secrets.azureDevOps.secretName | string | `""` | Secret with the Azure DevOps client secret and webhook secret. Required with `azureDevOps.clientId` |
 | secrets.encryption.keys.key | string | `"encryption-key"` |  |
+| secrets.encryption.keys.previous | string | `"encryption-key-previous"` | Entry of the same Secret with the earlier keys, separated by commas. Set only while you replace the key. The Secret need not have it |
 | secrets.encryption.secretName | string | `""` | External encryption-key secret name; empty auto-generates a 32-byte hex key |
 | secrets.githubApp.keys.clientSecret | string | `"client-secret"` | Key holding the GitHub App's OAuth client secret. Connecting an installation asks the person to authorize the App and needs it, together with api.githubApp.clientId. |
 | secrets.githubApp.keys.privateKey | string | `"private-key"` |  |

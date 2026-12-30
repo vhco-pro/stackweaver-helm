@@ -124,6 +124,9 @@ secrets:
     secretName: ""
     keys:
       key: encryption-key
+      # -- Entry of the same Secret with the earlier keys, separated by commas. Set only while you
+      # replace the key. The Secret need not have it
+      previous: encryption-key-previous
   # The hosted launchers' registration secret, shared by the API and the launchers (#933).
   # Auto-generates a `tfe-` token when secretName is empty.
   hosted:
