@@ -322,6 +322,8 @@ api:
       memory: 128Mi
     limits:
       cpu: 500m
+      # The API holds an archive it encrypts in memory, up to about three times its size. Raise
+      # this together with STACKWEAVER_SEALED_ARCHIVE_MAX_SIZE (100Mi unless set in env).
       memory: 512Mi
   # Extra environment variables (map of NAME: value).
   # These are added last and can override any auto-generated env var.
