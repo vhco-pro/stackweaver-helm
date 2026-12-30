@@ -965,8 +965,8 @@ signup:
 # The cert is mounted at /etc/ssl/certs/custom-ca.crt via subPath (so the
 # system cert directory is not replaced). Go's crypto/x509 package scans
 # /etc/ssl/certs/ automatically on Linux, so no extra env vars are needed.
-# Job pods mount nothing of the chart's: the API hands them the same CA with each
-# job (STACKWEAVER_JOB_CA_FILE), so their tools trust an internal registry too.
+# The API sends the CA to jobs through STACKWEAVER_JOB_CA_FILE. Java preparations
+# need the CA in the preparation image's JVM truststore.
 customCA:
   # Inline PEM-encoded CA certificate(s). The chart creates a ConfigMap from
   # this value. Ignored when existingSecret or existingConfigMap is set.
