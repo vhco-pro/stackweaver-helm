@@ -680,7 +680,8 @@ credential env vars are omitted. Azure gets no S3 setting.
 {{- end }}
 
 {{/*
-Encryption key env var, shared between api, runner, ansible-runner.
+Encryption key env vars of the API, the orchestrator and the migration Job. The entry of earlier
+keys is in the Secret only while the operator replaces the key.
 */}}
 {{- define "stackweaver.env.encryption" -}}
 - name: ENCRYPTION_KEY
@@ -688,6 +689,12 @@ Encryption key env var, shared between api, runner, ansible-runner.
     secretKeyRef:
       name: {{ include "stackweaver.secrets.encryption" . }}
       key: {{ .Values.secrets.encryption.keys.key }}
+- name: ENCRYPTION_KEY_PREVIOUS
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "stackweaver.secrets.encryption" . }}
+      key: {{ .Values.secrets.encryption.keys.previous }}
+      optional: true
 {{- end }}
 
 {{/* ── Custom CA certificate helpers ──────────────────────────────────── */}}
