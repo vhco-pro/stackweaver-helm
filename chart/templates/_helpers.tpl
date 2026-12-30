@@ -173,6 +173,65 @@ Storage endpoint, auto-resolve for bundled Garage, use values for external.
 {{- end }}
 
 {{/*
+The storage backend, "s3" or "azure". It refuses contradictory or missing Azure settings by name.
+*/}}
+{{- define "stackweaver.storage.backend" -}}
+{{- $backend := .Values.storage.backend | default "s3" | toString }}
+{{- if not (has $backend (list "s3" "azure")) }}
+{{- fail (printf "storage.backend must be s3 or azure, not %q" $backend) }}
+{{- end }}
+{{- if eq $backend "azure" }}
+{{- $_ := required "storage.azure.accountName is required with storage.backend=azure" .Values.storage.azure.accountName }}
+{{- $_ = required "storage.bucket is required with storage.backend=azure: it names the container" .Values.storage.bucket }}
+{{- with .Values.storage.azure.endpoint }}
+{{- $address := urlParse . }}
+{{- if or (ne $address.scheme "https") (not $address.hostname) $address.userinfo $address.query $address.fragment (hasSuffix "?" .) }}
+{{- fail "storage.azure.endpoint must be an https:// address without credentials, a query or a fragment" }}
+{{- end }}
+{{- end }}
+{{- if .Values.storage.azure.accountKeySecret.name }}
+{{- $_ = required "storage.azure.accountKeySecret.key is required: it names the entry of the Secret that holds the account key" .Values.storage.azure.accountKeySecret.key }}
+{{- if or .Values.api.serviceAccount.name .Values.api.serviceAccount.annotations }}
+{{- fail "storage.azure.accountKeySecret.name selects the account key, and api.serviceAccount selects workload identity: set only one of them" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $backend }}
+{{- end }}
+
+{{/*
+Non-empty when the API signs in to Azure storage with workload identity: no account key is set.
+*/}}
+{{- define "stackweaver.storage.workloadIdentity" -}}
+{{- if and (eq (include "stackweaver.storage.backend" .) "azure") (not .Values.storage.azure.accountKeySecret.name) }}true{{- end }}
+{{- end }}
+
+{{/*
+The API's ServiceAccount. With workload identity the API has an account of its own, because the
+orchestrator and the frontend share the other one and would get the storage role with it.
+*/}}
+{{- define "stackweaver.api.serviceAccountName" -}}
+{{- $shared := include "stackweaver.serviceAccountName" . }}
+{{- if not (include "stackweaver.storage.workloadIdentity" .) }}
+{{- $shared }}
+{{- else }}
+{{- $name := .Values.api.serviceAccount.name }}
+{{- if .Values.serviceAccount.create }}
+{{- $name = $name | default (printf "%s-api" (include "stackweaver.fullname" .)) }}
+{{- if not (index (.Values.api.serviceAccount.annotations | default dict) "azure.workload.identity/client-id") }}
+{{- fail "api.serviceAccount.annotations needs azure.workload.identity/client-id, the client ID of the API's Azure identity. To sign in with an account key instead, set storage.azure.accountKeySecret.name" }}
+{{- end }}
+{{- else }}
+{{- $name = required "api.serviceAccount.name is required with serviceAccount.create=false and Azure workload identity: name an existing ServiceAccount for the API alone" $name }}
+{{- end }}
+{{- if eq $name $shared }}
+{{- fail (printf "api.serviceAccount.name must not be the shared ServiceAccount %q: the orchestrator and the frontend would get the API's storage access" $shared) }}
+{{- end }}
+{{- $name }}
+{{- end }}
+{{- end }}
+
+{{/*
 Garage keeps the bucket list, the keys and the index of every object in its metadata directory, so
 the metadata needs a claim as much as the object data does. Both claims are the operator's or both
 are the chart's: a StatefulSet cannot gain a volumeClaimTemplate on upgrade. Refusing the render
@@ -567,11 +626,32 @@ Redis env vars, shared between api, orchestrator, runner, ansible-runner.
 {{- end }}
 
 {{/*
-Storage env vars, injected into api, runner, ansible-runner, orchestrator.
-Single block, works for both bundled Garage and any external S3 service.
-When storage.auth=pod-identity, credential env vars are omitted.
+Storage env vars, injected into the API alone.
+S3 works for both bundled Garage and any external S3 service; when storage.auth=pod-identity,
+credential env vars are omitted. Azure gets no S3 setting.
 */}}
 {{- define "stackweaver.env.storage" -}}
+{{- if eq (include "stackweaver.storage.backend" .) "azure" }}
+- name: STORAGE_BACKEND
+  value: "azure"
+- name: STORAGE_BUCKET
+  value: {{ .Values.storage.bucket | quote }}
+- name: STORAGE_AZURE_ACCOUNT
+  value: {{ .Values.storage.azure.accountName | quote }}
+{{- with .Values.storage.azure.endpoint }}
+- name: STORAGE_AZURE_ENDPOINT
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.storage.azure.accountKeySecret }}
+{{- if .name }}
+- name: STORAGE_AZURE_ACCOUNT_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .name }}
+      key: {{ .key }}
+{{- end }}
+{{- end }}
+{{- else }}
 - name: STORAGE_BACKEND
   value: "s3"
 - name: STORAGE_ENDPOINT
@@ -596,6 +676,7 @@ When storage.auth=pod-identity, credential env vars are omitted.
   value: {{ include "stackweaver.storage.region" . | quote }}
 - name: STORAGE_FORCE_PATH_STYLE
   value: {{ include "stackweaver.storage.forcePathStyle" . | quote }}
+{{- end }}
 {{- end }}
 
 {{/*
@@ -656,6 +737,8 @@ Include with nindent inside a volumeMounts: list.
 
 {{/* The chart-managed Secrets supplied to the bootstrap Job and its Role. */}}
 {{- define "stackweaver.secretsInit.specs" -}}
+{{- /* The S3 credentials serve the API on S3 and the bundled Garage, which needs them whatever the API uses. */}}
+{{- $s3 := and (eq (include "stackweaver.storage.backend" .) "s3") (eq (.Values.storage.auth | default "credentials") "credentials") }}
 {{- $secretSpecs := list }}
 {{- if not .Values.secrets.postgresql.secretName }}
 {{- $secretSpecs = append $secretSpecs (dict
@@ -664,7 +747,7 @@ Include with nindent inside a volumeMounts: list.
       (dict "key" .Values.secrets.postgresql.keys.password "gen" "alnum" "len" 24)
     )) }}
 {{- end }}
-{{- if and (not .Values.secrets.storage.secretName) (eq (.Values.storage.auth | default "credentials") "credentials") }}
+{{- if and (or .Values.garage.enabled $s3) (not .Values.secrets.storage.secretName) }}
 {{/* Garage requires key IDs in GK + 24 hex and 64-hex secret keys. */}}
 {{- $secretSpecs = append $secretSpecs (dict
     "name" (include "stackweaver.secrets.storage" .)

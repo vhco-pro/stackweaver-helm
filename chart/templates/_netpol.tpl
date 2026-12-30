@@ -150,7 +150,7 @@ Every refusal of D1. Rendering fails, naming the value, before any policy is wri
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if eq (.Values.storage.auth | default "credentials") "pod-identity" }}
+{{- if and (eq (include "stackweaver.storage.backend" .) "s3") (eq (.Values.storage.auth | default "credentials") "pod-identity") }}
 {{- fail "networkPolicy.enabled does not support storage.auth=pod-identity: the API, orchestrator and frontend share one ServiceAccount, so a storage role bound to it reaches all three" }}
 {{- end }}
 {{- if or (not .Values.launcher.jobNamespace) (eq .Values.launcher.jobNamespace .Release.Namespace) }}

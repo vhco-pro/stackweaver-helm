@@ -105,10 +105,11 @@ secrets:
     secretName: ""
     keys:
       password: password
-  # Storage / S3 credentials (only used when storage.auth=credentials)
+  # Storage / S3 credentials (only used with S3 and storage.auth=credentials)
   # When garage.enabled=true AND secretName is empty, auto-generates credentials
   # that match the bundled Garage init. When using external S3, provide your own secret.
-  # Ignored entirely when storage.auth=pod-identity.
+  # With storage.auth=pod-identity only the bundled Garage uses it. The account key of Azure Blob Storage has a
+  # Secret of its own, storage.azure.accountKeySecret.
   storage:
     # -- External S3/storage credentials secret name; empty + bundled Garage auto-generates
     secretName: ""
@@ -209,6 +210,14 @@ api:
   replicas: 1
   # -- API listen port
   port: 8022
+  # The API's own ServiceAccount, used when it signs in to Azure Blob Storage with workload identity.
+  # In every other installation the API runs under the shared account of `serviceAccount`.
+  serviceAccount:
+    # -- Name of the API's own ServiceAccount; empty uses `<fullname>-api`. Required with
+    # `serviceAccount.create=false`, and never the shared account
+    name: ""
+    # -- Annotations of the API's own ServiceAccount. `azure.workload.identity/client-id` is required
+    annotations: {}
   metrics:
     # -- Serve unauthenticated Prometheus metrics on a separate API listener and Service port
     enabled: false
@@ -244,7 +253,7 @@ api:
     # -- Failed liveness checks before the container is restarted
     failureThreshold: 3
   readinessProbe:
-    # -- Seconds between readiness checks of `/readyz` (object storage reached since start, and Postgres on a connection kept for the check)
+    # -- Seconds between readiness checks of `/readyz` (Postgres, on a connection kept for the check)
     periodSeconds: 10
     # -- Seconds each readiness check may take
     timeoutSeconds: 5
@@ -595,14 +604,14 @@ secretsInit:
     pullPolicy: ""
 
 # ── Storage ───────────────────────────────────────────────────────────────────
-# All data (state, configs, registry, logs, ansible artifacts) is stored in a
-# single S3-compatible bucket. Any S3-compatible service works: AWS S3, R2, B2,
-# MinIO, Garage, DigitalOcean Spaces, etc.
-# When garage.enabled=true (default), the chart deploys a bundled Garage instance
-# and auto-configures storage to point to it. Set garage.enabled=false to use an
-# external S3-compatible service.
+# The API stores all data (state, configurations, registry, logs and playbook snapshots) in one
+# S3-compatible bucket or one Azure Blob Storage container. No other component opens storage.
+# When garage.enabled=true (default), the chart deploys a bundled Garage instance and points S3
+# storage to it. Set garage.enabled=false to use an external S3 service or Azure.
 storage:
-  # -- S3 bucket name for all platform data
+  # -- Storage backend: `s3` or `azure`
+  backend: s3
+  # -- S3 bucket or Azure container for all platform data
   bucket: stackweaver
   # -- S3 region (`garage` for the bundled store)
   region: garage
@@ -612,10 +621,23 @@ storage:
   useSSL: false
   # -- Use path-style S3 addressing (required by Garage/MinIO)
   forcePathStyle: true
-  # Authentication: "credentials" (default) or "pod-identity" (IRSA/Workload Identity)
-  # -- Storage auth mode: `credentials` or `pod-identity` (IRSA/Workload Identity)
+  # -- S3 auth mode: `credentials` or `pod-identity` (IRSA). Azure does not use it
   auth: credentials
   serviceAccountAnnotations: {}
+  # Azure Blob Storage, with storage.backend=azure. Without an account key the API signs in with
+  # workload identity and needs `api.serviceAccount`.
+  azure:
+    # -- Storage account name. Required with `storage.backend=azure`
+    accountName: ""
+    # -- Blob service address; empty uses `https://<accountName>.blob.core.windows.net`. Set it for a
+    # sovereign cloud
+    endpoint: ""
+    accountKeySecret:
+      # -- Secret with the storage account key; empty signs in with workload identity. The key opens
+      # every container of the account
+      name: ""
+      # -- Key of the Secret that holds the account key
+      key: account-key
 # ── Dependencies ──────────────────────────────────────────────────────────────
 #
 # For each dependency, set enabled=true to deploy it in-cluster (bundled),
