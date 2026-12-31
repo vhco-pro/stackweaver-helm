@@ -207,22 +207,28 @@ Non-empty when the API signs in to Azure storage with workload identity: no acco
 {{- end }}
 
 {{/*
-The API's ServiceAccount. With workload identity the API has an account of its own, because the
-orchestrator and the frontend share the other one and would get the storage role with it.
+Non-empty when the API and migration Job need their own ServiceAccount for storage access.
 */}}
+{{- define "stackweaver.storage.dedicatedServiceAccount" -}}
+{{- if or (include "stackweaver.storage.workloadIdentity" .) (and (eq (include "stackweaver.storage.backend" .) "s3") (eq .Values.storage.auth "pod-identity")) }}true{{- end }}
+{{- end }}
+
 {{- define "stackweaver.api.serviceAccountName" -}}
 {{- $shared := include "stackweaver.serviceAccountName" . }}
-{{- if not (include "stackweaver.storage.workloadIdentity" .) }}
+{{- if not (include "stackweaver.storage.dedicatedServiceAccount" .) }}
 {{- $shared }}
 {{- else }}
 {{- $name := .Values.api.serviceAccount.name }}
 {{- if .Values.serviceAccount.create }}
 {{- $name = $name | default (printf "%s-api" (include "stackweaver.fullname" .)) }}
-{{- if not (index (.Values.api.serviceAccount.annotations | default dict) "azure.workload.identity/client-id") }}
+{{- if and (eq (include "stackweaver.storage.backend" .) "s3") (index (.Values.serviceAccount.annotations | default dict) "eks.amazonaws.com/role-arn") }}
+{{- fail "serviceAccount.annotations must not set eks.amazonaws.com/role-arn with S3 pod identity: put the storage role on api.serviceAccount.annotations" }}
+{{- end }}
+{{- if and (include "stackweaver.storage.workloadIdentity" .) (not (index (.Values.api.serviceAccount.annotations | default dict) "azure.workload.identity/client-id")) }}
 {{- fail "api.serviceAccount.annotations needs azure.workload.identity/client-id, the client ID of the API's Azure identity. To sign in with an account key instead, set storage.azure.accountKeySecret.name" }}
 {{- end }}
 {{- else }}
-{{- $name = required "api.serviceAccount.name is required with serviceAccount.create=false and Azure workload identity: name an existing ServiceAccount for the API alone" $name }}
+{{- $name = required "api.serviceAccount.name is required with serviceAccount.create=false and storage using pod identity or Azure workload identity: name an existing ServiceAccount for the API alone" $name }}
 {{- end }}
 {{- if eq $name $shared }}
 {{- fail (printf "api.serviceAccount.name must not be the shared ServiceAccount %q: the orchestrator and the frontend would get the API's storage access" $shared) }}

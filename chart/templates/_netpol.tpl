@@ -150,9 +150,6 @@ Every refusal of D1. Rendering fails, naming the value, before any policy is wri
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if and (eq (include "stackweaver.storage.backend" .) "s3") (eq (.Values.storage.auth | default "credentials") "pod-identity") }}
-{{- fail "networkPolicy.enabled does not support storage.auth=pod-identity: the API, orchestrator and frontend share one ServiceAccount, so a storage role bound to it reaches all three" }}
-{{- end }}
 {{- if or (not .Values.launcher.jobNamespace) (eq .Values.launcher.jobNamespace .Release.Namespace) }}
 {{- fail (printf "networkPolicy.enabled needs launcher.jobNamespace set to a namespace other than the release namespace %q: job code is tenant-controlled and must not share the namespace whose pods the policies trust" .Release.Namespace) }}
 {{- end }}
