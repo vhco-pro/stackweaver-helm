@@ -213,13 +213,13 @@ api:
   replicas: 1
   # -- API listen port
   port: 8022
-  # The API's own ServiceAccount, used when it signs in to Azure Blob Storage with workload identity.
-  # In every other installation the API runs under the shared account of `serviceAccount`.
+  # The API's own ServiceAccount for S3 pod identity or Azure workload identity.
   serviceAccount:
     # -- Name of the API's own ServiceAccount; empty uses `<fullname>-api`. Required with
     # `serviceAccount.create=false`, and never the shared account
     name: ""
-    # -- Annotations of the API's own ServiceAccount. `azure.workload.identity/client-id` is required
+    # -- Annotations of the API's own ServiceAccount. Use `eks.amazonaws.com/role-arn` for IRSA,
+    # or `azure.workload.identity/client-id` for Azure workload identity
     annotations: {}
   metrics:
     # -- Serve unauthenticated Prometheus metrics on a separate API listener and Service port
@@ -629,7 +629,7 @@ storage:
   useSSL: false
   # -- Use path-style S3 addressing (required by Garage/MinIO)
   forcePathStyle: true
-  # -- S3 auth mode: `credentials` or `pod-identity` (IRSA). Azure does not use it
+  # -- S3 auth mode: `credentials` or `pod-identity` (IRSA or EKS Pod Identity). Azure does not use it
   auth: credentials
   serviceAccountAnnotations: {}
   # Azure Blob Storage, with storage.backend=azure. Without an account key the API signs in with

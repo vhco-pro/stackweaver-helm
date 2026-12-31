@@ -51,7 +51,7 @@ spec:
     spec:
       {{- include "stackweaver.imagePullSecrets" . | nindent 6 }}
       restartPolicy: Never
-      {{- $storageIdentity := or (include "stackweaver.storage.workloadIdentity" .) (eq (.Values.storage.auth | default "credentials") "pod-identity") }}
+      {{- $storageIdentity := include "stackweaver.storage.dedicatedServiceAccount" . }}
       {{- if and .Values.serviceAccount.create (not $storageIdentity) }}
       {{- /* The chart's ServiceAccount does not exist yet on a first Argo CD sync, and the Job needs
              no Kubernetes API: it runs as the namespace's default account with no token. */}}
