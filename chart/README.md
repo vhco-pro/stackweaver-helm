@@ -553,6 +553,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | sso.azureAd.clientId | string | `""` | Azure AD / Entra ID application (client) ID |
 | sso.azureAd.tenantId | string | `""` | Azure AD / Entra ID directory (tenant) ID (required unless `allowMultiTenant` is true) |
 | sso.enableOidcTeamSync | bool | `false` | Sync team membership from OIDC claims on login |
+| sso.groupOrganizations | list | `null` (every provider applies to every organization) | The organizations each identity provider's groups apply to, rendered as `OIDC_GROUP_ORGANIZATIONS`. Each entry has a `provider` (the Zitadel identity provider ID) and `organizations` (organization IDs). A sign-in through a listed provider changes teams only in its organizations, and one through a provider that is not listed changes none. `null` applies every provider to every organization. An empty list or an incomplete entry fails the render. |
 | sso.keys.azureAdClientSecret | string | `"azure-ad-client-secret"` |  |
 | sso.keys.oidcProviderClientSecret | string | `"oidc-idp-client-secret"` |  |
 | sso.oidcProvider.clientId | string | `""` | OIDC provider client ID |
