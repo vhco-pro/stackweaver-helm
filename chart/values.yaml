@@ -870,6 +870,17 @@ sso:
   enableOidcTeamSync: false
   # -- Remove users from non-SSO teams during sync
   oidcRemoveFromNonSsoTeams: false
+  # -- (list) The organizations each identity provider's groups apply to, rendered as
+  # `OIDC_GROUP_ORGANIZATIONS`. Each entry has a `provider` (the Zitadel identity provider ID) and
+  # `organizations` (organization IDs). A sign-in through a listed provider changes teams only in its
+  # organizations, and one through a provider that is not listed changes none. `null` applies every
+  # provider to every organization. An empty list or an incomplete entry fails the render.
+  # @default -- `null` (every provider applies to every organization)
+  groupOrganizations: null
+  # groupOrganizations:
+  #   - provider: "312345678901234567"
+  #     organizations:
+  #       - 0c0b2f6e-5f1c-4f3e-9a52-6d8e1f2a3b4c
   # Azure AD / Entra ID
   azureAd:
     # -- Azure AD / Entra ID application (client) ID

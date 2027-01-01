@@ -214,6 +214,13 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 - name: OIDC_REMOVE_FROM_NON_SSO_TEAMS
   value: "true"
 {{- end }}
+{{- with .Values.sso.groupOrganizations }}
+{{- include "stackweaver.sso.groupOrganizations" . }}
+{{- else }}
+{{- if kindIs "slice" .Values.sso.groupOrganizations }}
+{{- fail "sso.groupOrganizations is an empty list: leave it unset (null) to apply every identity provider to every organization, or list at least one provider" }}
+{{- end }}
+{{- end }}
 # ── Hosted launchers ──
 # The secret the hosted launchers register with (#933); the API upserts it as the
 # hosted registration key.
@@ -286,4 +293,31 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 - name: STACKWEAVER_WEBHOOK_BASE_URL
   value: {{ include "stackweaver.public.url" . | quote }}
 {{- end }}
+{{- end }}
+
+{{/*
+OIDC_GROUP_ORGANIZATIONS from sso.groupOrganizations: one provider=organization pair per organization,
+comma-separated. An entry without a provider or without organizations fails the render.
+*/}}
+{{- define "stackweaver.sso.groupOrganizations" -}}
+{{- $pairs := list }}
+{{- range $i, $entry := . }}
+{{- $provider := trim (toString (dig "provider" "" $entry)) }}
+{{- if not $provider }}
+{{- fail (printf "sso.groupOrganizations[%d] needs a provider: the Zitadel identity provider ID" $i) }}
+{{- end }}
+{{- $organizations := dig "organizations" list $entry }}
+{{- if not $organizations }}
+{{- fail (printf "sso.groupOrganizations[%d] (%s) needs at least one organization ID" $i $provider) }}
+{{- end }}
+{{- range $organizations }}
+{{- $organization := trim (toString .) }}
+{{- if not $organization }}
+{{- fail (printf "sso.groupOrganizations[%d] (%s) has a blank organization ID" $i $provider) }}
+{{- end }}
+{{- $pairs = append $pairs (printf "%s=%s" $provider $organization) }}
+{{- end }}
+{{- end }}
+- name: OIDC_GROUP_ORGANIZATIONS
+  value: {{ join "," $pairs | quote }}
 {{- end }}
