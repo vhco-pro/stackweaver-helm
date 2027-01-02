@@ -8,6 +8,15 @@ entry per name (stackweaver.env.merge).
 # ── Liveness: the health listener, the stall limit and the start timeout ──
 - name: ORCHESTRATOR_HEALTH_PORT
   value: {{ .Values.orchestrator.healthPort | quote }}
+{{- if .Values.orchestrator.metrics.enabled }}
+{{- range $name := list "ORCHESTRATOR_METRICS_ENABLED" "ORCHESTRATOR_HEALTH_HOST" "ORCHESTRATOR_HEALTH_PORT" }}
+{{- if hasKey ($.Values.orchestrator.env | default dict) $name }}
+{{- fail (printf "orchestrator.env.%s cannot be set with orchestrator.metrics.enabled" $name) }}
+{{- end }}
+{{- end }}
+- name: ORCHESTRATOR_METRICS_ENABLED
+  value: "true"
+{{- end }}
 - name: ORCHESTRATOR_STALL_AFTER
   value: {{ .Values.orchestrator.stallAfter | quote }}
 - name: ORCHESTRATOR_START_TIMEOUT

@@ -186,6 +186,22 @@ Every refusal of D1. Rendering fails, naming the value, before any policy is wri
 {{- end }}
 {{- include "stackweaver.netpol.checkPeers" (dict "path" "api.metrics.scrapeFrom" "obj" $metrics.scrapeFrom "allowEmpty" false) }}
 {{- end }}
+{{- if hasKey (.Values.orchestrator.env | default dict) "ORCHESTRATOR_METRICS_ENABLED" }}
+{{- fail "orchestrator.env.ORCHESTRATOR_METRICS_ENABLED is not allowed with networkPolicy.enabled: use orchestrator.metrics.enabled and orchestrator.metrics.scrapeFrom" }}
+{{- end }}
+{{- $launcher := include "stackweaver.launcher.values" . | fromYaml }}
+{{- if hasKey $launcher.env "RUNNER_METRICS_ENABLED" }}
+{{- fail "RUNNER_METRICS_ENABLED in the launcher environment is not allowed with networkPolicy.enabled: use launcher.metrics.enabled and launcher.metrics.scrapeFrom" }}
+{{- end }}
+{{- range $component := list "orchestrator" "launcher" }}
+{{- $metrics := (get $.Values $component).metrics }}
+{{- if $metrics.enabled }}
+{{- if not $metrics.scrapeFrom }}
+{{- fail (printf "%s.metrics.scrapeFrom is required with %s.metrics.enabled and networkPolicy.enabled" $component $component) }}
+{{- end }}
+{{- include "stackweaver.netpol.checkPeers" (dict "path" (printf "%s.metrics.scrapeFrom" $component) "obj" $metrics.scrapeFrom "allowEmpty" false) }}
+{{- end }}
+{{- end }}
 {{- if not .Values.redis.enabled }}
 {{- if not .Values.secrets.redis.secretName }}
 {{- fail "secrets.redis.secretName is required with networkPolicy.enabled and external Redis: the policies cannot keep jobs away from an external Redis, so its authentication is the boundary" }}
@@ -220,6 +236,19 @@ Every refusal of D1. Rendering fails, naming the value, before any policy is wri
 {{- end }}
 {{- range $i, $r := $rules }}
 {{- include "stackweaver.netpol.checkRule" (dict "path" (printf "networkPolicy.%s.%s[%d]" $kind $c $i) "obj" $r "peerKey" $peerKey) }}
+{{- if and (eq $kind "extraIngress") (has $c (list "orchestrator" "launcher")) }}
+{{- $values := get $.Values $c }}
+{{- if $values.metrics.enabled }}
+{{- $healthPort := int $values.healthPort }}
+{{- range $p := $r.ports }}
+{{- $first := int $p.port }}
+{{- $last := int ($p.endPort | default $first) }}
+{{- if and (eq ($p.protocol | default "TCP") "TCP") (or (eq (toString $p.port) "health") (and (le $first $healthPort) (ge $last $healthPort))) }}
+{{- fail (printf "networkPolicy.extraIngress.%s[%d] covers the health port; use %s.metrics.scrapeFrom" $c $i $c) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

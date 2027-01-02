@@ -385,6 +385,20 @@ orchestrator:
   # -- Port of the orchestrator's `/livez` and `/readyz`. One value sets the container port, the
   # `ORCHESTRATOR_HEALTH_PORT` environment variable and the three probes.
   healthPort: 9090
+  metrics:
+    # -- Serve unauthenticated Prometheus metrics on the health port
+    enabled: false
+    # -- NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled.
+    scrapeFrom: []
+    podMonitor:
+      # -- Create a PodMonitor when metrics are enabled
+      enabled: false
+      # -- PodMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus.
+      apiVersion: monitoring.coreos.com/v1
+      # -- PodMonitor scrape interval
+      interval: 30s
+      # -- Additional labels for the Prometheus PodMonitor selector
+      labels: {}
   # -- How long a loop of the orchestrator may make no progress before the process exits with
   # status 3 and Kubernetes restarts it (`ORCHESTRATOR_STALL_AFTER`, a duration of at least 1m)
   stallAfter: 5m
@@ -501,6 +515,20 @@ launcher:
       annotations: {}
   # -- Port of the launcher's /healthz and /readyz
   healthPort: 9090
+  metrics:
+    # -- Serve unauthenticated Prometheus metrics on the health port
+    enabled: false
+    # -- NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled.
+    scrapeFrom: []
+    podMonitor:
+      # -- Create a PodMonitor when metrics are enabled
+      enabled: false
+      # -- PodMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus.
+      apiVersion: monitoring.coreos.com/v1
+      # -- PodMonitor scrape interval
+      interval: 30s
+      # -- Additional labels for the Prometheus PodMonitor selector
+      labels: {}
   # -- Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain
   # before it kills it. A launcher drains: it waits up to its drain grace (`RUNNER_DRAIN_GRACE`,
   # 5 minutes) for its jobs, stops what is left with a 150 s stop grace and deregisters, so this

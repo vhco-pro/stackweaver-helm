@@ -1204,6 +1204,15 @@ job needs from the API with a token for that job alone (AC1).
 {{- end }}
 - name: RUNNER_HEALTH_ADDR
   value: {{ printf ":%v" .Values.launcher.healthPort | quote }}
+{{- if .Values.launcher.metrics.enabled }}
+{{- range $name := list "RUNNER_METRICS_ENABLED" "RUNNER_HEALTH_ADDR" }}
+{{- if hasKey ($l.env | default dict) $name }}
+{{- fail (printf "launcher environment entry %s cannot be set with launcher.metrics.enabled" $name) }}
+{{- end }}
+{{- end }}
+- name: RUNNER_METRICS_ENABLED
+  value: "true"
+{{- end }}
 - name: HOME
   value: /tmp
 {{- end }}
