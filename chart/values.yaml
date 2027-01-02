@@ -108,8 +108,8 @@ secrets:
   # Storage / S3 credentials (only used with S3 and storage.auth=credentials)
   # When garage.enabled=true AND secretName is empty, auto-generates credentials
   # that match the bundled Garage init. When using external S3, provide your own secret.
-  # With storage.auth=pod-identity only the bundled Garage uses it. The account key of Azure Blob Storage has a
-  # Secret of its own, storage.azure.accountKeySecret.
+  # With external S3 pod identity, credentials come from the API's ServiceAccount.
+  # Azure Blob Storage uses its own Secret, storage.azure.accountKeySecret, or workload identity.
   storage:
     # -- External S3/storage credentials secret name; empty + bundled Garage auto-generates
     secretName: ""
@@ -443,7 +443,7 @@ launcher:
   # launcher Deployment per engine, running each job inside its pod, from that engine's job image).
   # Only `kubernetes` mounts the launcher ServiceAccount token and binds its Role in the job namespace
   driver: kubernetes
-  # -- Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable)
+  # -- Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable). Strict hosted mode requires `platform`
   network: platform
   # -- Namespace for Kubernetes job pods. A fresh install with an empty value creates
   # `<release namespace>-jobs`. Set an explicit namespace for Helm upgrades and for
@@ -503,9 +503,9 @@ launcher:
   healthPort: 9090
   # -- Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain
   # before it kills it. A launcher drains: it waits up to its drain grace (`RUNNER_DRAIN_GRACE`,
-  # 5 minutes) for its jobs, stops what is left with a 60 s kill grace and deregisters, so this
+  # 5 minutes) for its jobs, stops what is left with a 150 s stop grace and deregisters, so this
   # stays above both. Raise it when you raise `RUNNER_DRAIN_GRACE` in `launcher.env`.
-  terminationGracePeriodSeconds: 390
+  terminationGracePeriodSeconds: 480
   image:
     # -- Launcher image repository
     repository: ghcr.io/vhco-pro/stackweaver-launcher
@@ -623,15 +623,14 @@ storage:
   bucket: stackweaver
   # -- S3 region (`garage` for the bundled store)
   region: garage
-  # -- S3 endpoint URL (empty targets the bundled Garage service)
+  # -- External S3 host with optional port or HTTP(S) URL. Bundled Garage uses its own endpoint
   endpoint: ""
-  # -- Use TLS for S3 connections
+  # -- Require HTTPS for external S3 connections. An `https://` endpoint always uses TLS
   useSSL: false
   # -- Use path-style S3 addressing (required by Garage/MinIO)
   forcePathStyle: true
-  # -- S3 auth mode: `credentials` or `pod-identity` (IRSA or EKS Pod Identity). Azure does not use it
+  # -- S3 auth mode: `credentials` (required with bundled Garage) or `pod-identity` (IRSA or EKS Pod Identity for external S3)
   auth: credentials
-  serviceAccountAnnotations: {}
   # Azure Blob Storage, with storage.backend=azure. Without an account key the API signs in with
   # workload identity and needs `api.serviceAccount`.
   azure:

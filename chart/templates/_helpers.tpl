@@ -180,6 +180,9 @@ The storage backend, "s3" or "azure". It refuses contradictory or missing Azure 
 {{- if not (has $backend (list "s3" "azure")) }}
 {{- fail (printf "storage.backend must be s3 or azure, not %q" $backend) }}
 {{- end }}
+{{- if and (eq $backend "s3") .Values.garage.enabled (eq .Values.storage.auth "pod-identity") }}
+{{- fail "storage.auth=pod-identity requires garage.enabled=false and an external S3 endpoint. Use storage.auth=credentials with bundled Garage" }}
+{{- end }}
 {{- if eq $backend "azure" }}
 {{- $_ := required "storage.azure.accountName is required with storage.backend=azure" .Values.storage.azure.accountName }}
 {{- $_ = required "storage.bucket is required with storage.backend=azure: it names the container" .Values.storage.bucket }}
@@ -195,6 +198,9 @@ The storage backend, "s3" or "azure". It refuses contradictory or missing Azure 
 {{- fail "storage.azure.accountKeySecret.name selects the account key, and api.serviceAccount selects workload identity: set only one of them" }}
 {{- end }}
 {{- end }}
+{{- end }}
+{{- if .Values.storage.serviceAccountAnnotations }}
+{{- fail "storage.serviceAccountAnnotations is not read: put the storage role on api.serviceAccount.annotations, which annotates the API's own ServiceAccount" }}
 {{- end }}
 {{- $backend }}
 {{- end }}
@@ -895,6 +901,11 @@ rewrite ^{{ $base }}(/.*)$ $1 last;
      that fits every cluster, so the operator names each one, or accepts the cluster's own runtime. */}}
 {{- define "stackweaver.launcher.hostedStrictGuard" -}}
 {{- if .Values.launcher.hostedStrict }}
+{{- $launcher := include "stackweaver.launcher.values" . | fromYaml }}
+{{- $networkOverride := index $launcher.env "RUNNER_NETWORK_MODE" | default "" | toString | trim }}
+{{- if or (eq .Values.launcher.network "host-identity") (eq $networkOverride "host-identity") }}
+{{- fail "launcher.hostedStrict needs launcher.network=platform. Remove any host-identity RUNNER_NETWORK_MODE override" }}
+{{- end }}
 {{- if or (not .Values.launcher.jobNamespace) (eq .Values.launcher.jobNamespace .Release.Namespace) }}
 {{- fail (printf "launcher.hostedStrict needs launcher.jobNamespace set to a namespace other than the release namespace %q: job pods run tenant code and must not share the namespace of the platform's own pods and Secrets" .Release.Namespace) }}
 {{- end }}
