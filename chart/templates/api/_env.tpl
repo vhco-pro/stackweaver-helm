@@ -191,36 +191,7 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 - name: CORS_EXTRA_ORIGINS
   value: {{ .Values.api.corsExtraOrigins | quote }}
 {{- end }}
-{{- /* An explicit empty string uses the address of the connection for client attribution. */}}
-{{- if and .Release.IsUpgrade (kindIs "invalid" .Values.api.trustedProxies) (not (hasKey .Values.api.env "TRUSTED_PROXIES")) }}
-{{- fail "set api.trustedProxies to your forwarding proxies' IP addresses or CIDRs, for example --set-string api.trustedProxies=10.42.0.0/16, or use --set-string api.trustedProxies= to use the address of the connection" }}
-{{- end }}
-{{- if .Values.api.trustedProxies }}
-{{- $hops := .Values.api.trustedProxyHops }}
-{{- if or (not (regexMatch "^[0-9]+$" (toString $hops))) (lt (int $hops) 1) }}
-{{- fail "api.trustedProxyHops must be a whole number of 1 or more: the number of proxies in front of the API" }}
-{{- end }}
-- name: TRUSTED_PROXIES
-  value: {{ .Values.api.trustedProxies | quote }}
-- name: TRUSTED_PROXY_HOPS
-  value: {{ int $hops | quote }}
-{{- end }}
-# ── SSO ──
-{{- if .Values.sso.enableOidcTeamSync }}
-- name: ENABLE_OIDC_TEAM_SYNC
-  value: "true"
-{{- end }}
-{{- if .Values.sso.oidcRemoveFromNonSsoTeams }}
-- name: OIDC_REMOVE_FROM_NON_SSO_TEAMS
-  value: "true"
-{{- end }}
-{{- with .Values.sso.groupOrganizations }}
-{{- include "stackweaver.sso.groupOrganizations" . }}
-{{- else }}
-{{- if kindIs "slice" .Values.sso.groupOrganizations }}
-{{- fail "sso.groupOrganizations is an empty list: leave it unset (null) to apply every identity provider to every organization, or list at least one provider" }}
-{{- end }}
-{{- end }}
+{{- include "stackweaver.api.checkedEnv" . | nindent 0 }}
 # ── Hosted launchers ──
 # The secret the hosted launchers register with (#933); the API upserts it as the
 # hosted registration key.
@@ -229,24 +200,6 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
     secretKeyRef:
       name: {{ include "stackweaver.secrets.hosted" . }}
       key: {{ .Values.secrets.hosted.keys.secret }}
-{{- with .Values.launcher.hostedIdentity }}
-{{- if .enabled }}
-{{- include "stackweaver.launcher.hostedIdentityGuard" $ }}
-# The identity binding hosted capacity offers every organization (#1113, D3).
-- name: STACKWEAVER_HOSTED_IDENTITY_NAME
-  value: {{ .name | quote }}
-- name: STACKWEAVER_HOSTED_IDENTITY_MECHANISM
-  value: {{ .mechanism | quote }}
-- name: STACKWEAVER_HOSTED_IDENTITY_SERVICE_ACCOUNT
-  value: {{ .serviceAccount.name | quote }}
-- name: STACKWEAVER_HOSTED_IDENTITY_ANNOTATIONS
-  value: {{ .serviceAccount.annotations | default dict | toJson | quote }}
-{{- with .azureSubscriptionId }}
-- name: STACKWEAVER_HOSTED_IDENTITY_AZURE_SUBSCRIPTION_ID
-  value: {{ . | quote }}
-{{- end }}
-{{- end }}
-{{- end }}
 # ── Platform administration ──
 # The declared platform administrators: the explicit list, or else the bundled
 # Zitadel's bootstrap admin, whose email the API matches at sign-in. An external
@@ -292,6 +245,62 @@ entry per name (stackweaver.env.merge), so the operator's value is the only one 
 #    DevOps can reach ──
 - name: STACKWEAVER_WEBHOOK_BASE_URL
   value: {{ include "stackweaver.public.url" . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Settings that the API refuses to start with when they are wrong. The migration Job gets them too, so it
+refuses them before it changes the database.
+*/}}
+{{- define "stackweaver.api.checkedEnv" -}}
+# ── Client address ──
+{{- /* An explicit empty string uses the address of the connection for client attribution. */}}
+{{- if and .Release.IsUpgrade (kindIs "invalid" .Values.api.trustedProxies) (not (hasKey .Values.api.env "TRUSTED_PROXIES")) }}
+{{- fail "set api.trustedProxies to your forwarding proxies' IP addresses or CIDRs, for example --set-string api.trustedProxies=10.42.0.0/16, or use --set-string api.trustedProxies= to use the address of the connection" }}
+{{- end }}
+{{- if .Values.api.trustedProxies }}
+{{- $hops := .Values.api.trustedProxyHops }}
+{{- if or (not (regexMatch "^[0-9]+$" (toString $hops))) (lt (int $hops) 1) }}
+{{- fail "api.trustedProxyHops must be a whole number of 1 or more: the number of proxies in front of the API" }}
+{{- end }}
+- name: TRUSTED_PROXIES
+  value: {{ .Values.api.trustedProxies | quote }}
+- name: TRUSTED_PROXY_HOPS
+  value: {{ int $hops | quote }}
+{{- end }}
+# ── SSO ──
+{{- if .Values.sso.enableOidcTeamSync }}
+- name: ENABLE_OIDC_TEAM_SYNC
+  value: "true"
+{{- end }}
+{{- if .Values.sso.oidcRemoveFromNonSsoTeams }}
+- name: OIDC_REMOVE_FROM_NON_SSO_TEAMS
+  value: "true"
+{{- end }}
+{{- with .Values.sso.groupOrganizations }}
+{{- include "stackweaver.sso.groupOrganizations" . }}
+{{- else }}
+{{- if kindIs "slice" .Values.sso.groupOrganizations }}
+{{- fail "sso.groupOrganizations is an empty list: leave it unset (null) to apply every identity provider to every organization, or list at least one provider" }}
+{{- end }}
+{{- end }}
+{{- with .Values.launcher.hostedIdentity }}
+{{- if .enabled }}
+{{- include "stackweaver.launcher.hostedIdentityGuard" $ }}
+# The identity binding hosted capacity offers every organization (#1113, D3).
+- name: STACKWEAVER_HOSTED_IDENTITY_NAME
+  value: {{ .name | quote }}
+- name: STACKWEAVER_HOSTED_IDENTITY_MECHANISM
+  value: {{ .mechanism | quote }}
+- name: STACKWEAVER_HOSTED_IDENTITY_SERVICE_ACCOUNT
+  value: {{ .serviceAccount.name | quote }}
+- name: STACKWEAVER_HOSTED_IDENTITY_ANNOTATIONS
+  value: {{ .serviceAccount.annotations | default dict | toJson | quote }}
+{{- with .azureSubscriptionId }}
+- name: STACKWEAVER_HOSTED_IDENTITY_AZURE_SUBSCRIPTION_ID
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 
