@@ -119,6 +119,14 @@
 {{- /* launcher: its external egress is the cache promotion's upstream registries and mirrors. */}}
 {{- $_ = set $out "launcher" (concat $dns (list (dict "to" (list $peer.api) "ports" $apiPorts) $kubeAPI) $toIngress (list $external)) }}
 
+{{- range $component := list "orchestrator" "launcher" }}
+{{- $values := get $.Values $component }}
+{{- if $values.metrics.enabled }}
+{{- $ports := list (dict "protocol" "TCP" "port" (int $values.healthPort)) }}
+{{- $_ := set $in $component (list (dict "from" $values.metrics.scrapeFrom "ports" $ports)) }}
+{{- end }}
+{{- end }}
+
 {{- /* bundled dependencies */}}
 {{- if .Values.postgresql.enabled }}
 {{- $from := list $peer.api $peer.orchestrator }}

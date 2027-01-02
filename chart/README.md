@@ -272,6 +272,11 @@ If your cluster has a Prometheus operator and its ServiceMonitor CRD, set
 `api.metrics.serviceMonitor.apiVersion: azmonitoring.coreos.com/v1`. Set
 `api.metrics.serviceMonitor.labels` to any labels your Prometheus uses to find monitors.
 
+Set `orchestrator.metrics.enabled` and `launcher.metrics.enabled` to serve metrics on their
+health ports. Set each component's `metrics.podMonitor.enabled` to create a PodMonitor.
+With chart network policies enabled, set each enabled component's `metrics.scrapeFrom`
+to the peers allowed to reach its health port.
+
 ## Configuration Reference
 
 The table below is generated from `values.yaml`. Boilerplate keys (resources, scheduling, extra env) are listed without a description; see `values.yaml` for inline comments.
@@ -412,6 +417,12 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.jobUID | int | `1001` | UID, GID and volume group of Kubernetes job pods in fixed mode |
 | launcher.keepFailedJobsFor | string | `""` | How long a failed job's pod is kept for inspection (`30m`); empty keeps none |
 | launcher.maxConcurrentJobs | int | `8` | Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own |
+| launcher.metrics.enabled | bool | `false` | Serve unauthenticated Prometheus metrics on the health port |
+| launcher.metrics.podMonitor.apiVersion | string | `"monitoring.coreos.com/v1"` | PodMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus. |
+| launcher.metrics.podMonitor.enabled | bool | `false` | Create a PodMonitor when metrics are enabled |
+| launcher.metrics.podMonitor.interval | string | `"30s"` | PodMonitor scrape interval |
+| launcher.metrics.podMonitor.labels | object | `{}` | Additional labels for the Prometheus PodMonitor selector |
+| launcher.metrics.scrapeFrom | list | `[]` | NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled. |
 | launcher.network | string | `"platform"` | Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable). Strict hosted mode requires `platform` |
 | launcher.nodeSelector | object | `{}` |  |
 | launcher.podAnnotations | object | `{}` |  |
@@ -446,6 +457,12 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | orchestrator.livenessProbe.failureThreshold | int | `3` | Failed liveness checks before the container is restarted. Keep failureThreshold * periodSeconds well inside `stallAfter`, so the orchestrator's own exit normally comes first. |
 | orchestrator.livenessProbe.periodSeconds | int | `20` | Seconds between liveness checks of `/livez` |
 | orchestrator.livenessProbe.timeoutSeconds | int | `5` | Seconds each liveness check may take |
+| orchestrator.metrics.enabled | bool | `false` | Serve unauthenticated Prometheus metrics on the health port |
+| orchestrator.metrics.podMonitor.apiVersion | string | `"monitoring.coreos.com/v1"` | PodMonitor API version. Use azmonitoring.coreos.com/v1 for Azure Monitor managed Prometheus. |
+| orchestrator.metrics.podMonitor.enabled | bool | `false` | Create a PodMonitor when metrics are enabled |
+| orchestrator.metrics.podMonitor.interval | string | `"30s"` | PodMonitor scrape interval |
+| orchestrator.metrics.podMonitor.labels | object | `{}` | Additional labels for the Prometheus PodMonitor selector |
+| orchestrator.metrics.scrapeFrom | list | `[]` | NetworkPolicy ingress peers allowed to scrape. Required when metrics and networkPolicy are enabled. |
 | orchestrator.nodeSelector | object | `{}` |  |
 | orchestrator.podAnnotations | object | `{}` |  |
 | orchestrator.readinessProbe.failureThreshold | int | `3` | Failed readiness checks before the pod is marked not ready |

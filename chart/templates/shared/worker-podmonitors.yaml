@@ -1,0 +1,28 @@
+{{- range $component := list "orchestrator" "launcher" }}
+{{- $metrics := (get $.Values $component).metrics }}
+{{- $monitor := $metrics.podMonitor }}
+{{- if and $metrics.enabled $monitor.enabled }}
+---
+apiVersion: {{ $monitor.apiVersion }}
+kind: PodMonitor
+metadata:
+  name: {{ include "stackweaver.fullname" $ }}-{{ $component }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- $labels := include "stackweaver.labels" $ | fromYaml }}
+    {{- $_ := set $labels "app.kubernetes.io/component" $component }}
+    {{- merge $labels ($monitor.labels | default dict) | toYaml | nindent 4 }}
+spec:
+  labelLimit: 63
+  labelNameLengthLimit: 511
+  labelValueLengthLimit: 1023
+  selector:
+    matchLabels:
+      {{- include "stackweaver.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $component }}
+  podMetricsEndpoints:
+    - port: health
+      path: /metrics
+      interval: {{ $monitor.interval | quote }}
+{{- end }}
+{{- end }}
