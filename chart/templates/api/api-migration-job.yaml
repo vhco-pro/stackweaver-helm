@@ -70,7 +70,7 @@ spec:
           securityContext:
             {{- include "stackweaver.api.containerSecurityContext" . | nindent 12 }}
           env:
-            {{- $chartEnv := printf "- name: LOG_LEVEL\n  value: info\n%s\n%s\n%s" (include "stackweaver.env.database" .) (include "stackweaver.env.encryption" .) (include "stackweaver.env.storage" .) }}
+            {{- $chartEnv := printf "- name: LOG_LEVEL\n  value: info\n%s\n%s\n%s\n%s" (include "stackweaver.env.database" .) (include "stackweaver.env.encryption" .) (include "stackweaver.env.storage" .) (include "stackweaver.api.checkedEnv" .) }}
             {{- include "stackweaver.env.merge" (dict "chart" $chartEnv "overrides" .Values.api.env) | nindent 12 }}
           {{- $mounts := printf "%s%s" (include "stackweaver.customCA.volumeMount" .) (include "stackweaver.tls.volumeMounts" (dict "ctx" . "redis" false)) | trim }}
           {{- with $mounts }}

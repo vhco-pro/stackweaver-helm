@@ -36,6 +36,9 @@ entry per name (stackweaver.env.merge).
 - name: GITHUB_APP_PRIVATE_KEY_PATH
   value: /etc/github-app/private-key.pem
 {{- end }}
+# ── Web app URL, for the links in pull request statuses and run notifications ──
+- name: STACKWEAVER_APP_URL
+  value: {{ include "stackweaver.frontend.url" . | quote }}
 # ── VCS polling and Azure DevOps (renews a connection's token) ──
 {{- include "stackweaver.env.vcs" . | nindent 0 }}
 # ── OpenTofu binary sources ──
