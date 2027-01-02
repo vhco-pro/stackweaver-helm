@@ -412,7 +412,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.jobUID | int | `1001` | UID, GID and volume group of Kubernetes job pods in fixed mode |
 | launcher.keepFailedJobsFor | string | `""` | How long a failed job's pod is kept for inspection (`30m`); empty keeps none |
 | launcher.maxConcurrentJobs | int | `8` | Jobs and syncs each launcher runs at once, both engines sharing the slots, each in a pod of its own |
-| launcher.network | string | `"platform"` | Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable) |
+| launcher.network | string | `"platform"` | Job network: `platform` (node metadata blocked) or `host-identity` (the node's identity reachable). Strict hosted mode requires `platform` |
 | launcher.nodeSelector | object | `{}` |  |
 | launcher.podAnnotations | object | `{}` |  |
 | launcher.podTemplate | object | `{}` | Labels, annotations, nodeSelector, tolerations and priorityClassName merged into every job pod |
@@ -423,7 +423,7 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | launcher.resources.requests.memory | string | `"256Mi"` |  |
 | launcher.runEnvPassthrough | list | `[]` | Names of extra launcher variables (from `launcher.env`) to hand to jobs and syncs |
 | launcher.runtimeClassName | string | `""` | runtimeClassName of every job pod (`gvisor`, `kata`); empty uses the cluster default |
-| launcher.terminationGracePeriodSeconds | int | `390` | Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain before it kills it. A launcher drains: it waits up to its drain grace (`RUNNER_DRAIN_GRACE`, 5 minutes) for its jobs, stops what is left with a 60 s kill grace and deregisters, so this stays above both. Raise it when you raise `RUNNER_DRAIN_GRACE` in `launcher.env`. |
+| launcher.terminationGracePeriodSeconds | int | `480` | Seconds Kubernetes gives a launcher pod to stop on a rollout, a scale-down or a node drain before it kills it. A launcher drains: it waits up to its drain grace (`RUNNER_DRAIN_GRACE`, 5 minutes) for its jobs, stops what is left with a 150 s stop grace and deregisters, so this stays above both. Raise it when you raise `RUNNER_DRAIN_GRACE` in `launcher.env`. |
 | launcher.tolerations | list | `[]` |  |
 | nameOverride | string | `""` |  |
 | networkPolicy.apiClients | list | `[]` | Peers of in-cluster agent pool launchers and their job namespaces that call the API |
@@ -561,18 +561,17 @@ The table below is generated from `values.yaml`. Boilerplate keys (resources, sc
 | sso.oidcProvider.name | string | `""` | Display name on the login button (e.g. "Okta", "AWS Cognito") |
 | sso.oidcRemoveFromNonSsoTeams | bool | `false` | Remove users from non-SSO teams during sync |
 | sso.secretName | string | `""` | Pre-existing K8s Secret holding SSO client secret(s) |
-| storage.auth | string | `"credentials"` | S3 auth mode: `credentials` or `pod-identity` (IRSA or EKS Pod Identity). Azure does not use it |
+| storage.auth | string | `"credentials"` | S3 auth mode: `credentials` (required with bundled Garage) or `pod-identity` (IRSA or EKS Pod Identity for external S3) |
 | storage.azure.accountKeySecret.key | string | `"account-key"` | Key of the Secret that holds the account key |
 | storage.azure.accountKeySecret.name | string | `""` | Secret with the storage account key; empty signs in with workload identity. The key opens every container of the account |
 | storage.azure.accountName | string | `""` | Storage account name. Required with `storage.backend=azure` |
 | storage.azure.endpoint | string | `""` | Blob service address; empty uses `https://<accountName>.blob.core.windows.net`. Set it for a sovereign cloud |
 | storage.backend | string | `"s3"` | Storage backend: `s3` or `azure` |
 | storage.bucket | string | `"stackweaver"` | S3 bucket or Azure container for all platform data |
-| storage.endpoint | string | `""` | S3 endpoint URL (empty targets the bundled Garage service) |
+| storage.endpoint | string | `""` | External S3 host with optional port or HTTP(S) URL. Bundled Garage uses its own endpoint |
 | storage.forcePathStyle | bool | `true` | Use path-style S3 addressing (required by Garage/MinIO) |
 | storage.region | string | `"garage"` | S3 region (`garage` for the bundled store) |
-| storage.serviceAccountAnnotations | object | `{}` |  |
-| storage.useSSL | bool | `false` | Use TLS for S3 connections |
+| storage.useSSL | bool | `false` | Require HTTPS for external S3 connections. An `https://` endpoint always uses TLS |
 | tofu.defaultVersion | string | `""` | Installation default OpenTofu version, used by every workspace whose workspace, project and organization set none. Empty = the version the published job image bakes; `latest` = the newest enabled, non-beta, non-deprecated catalogue version; or an exact version such as `1.13.1`. Before rolling the chart back to an image with an older engine, set this to the engine your workspaces last ran. |
 | tofu.releasesUrl | string | `""` | Base URL for OpenTofu release artifacts (empty = upstream GitHub releases) |
 | tofu.versionIndexUrl | string | `""` | URL of the OpenTofu version index (empty = https://get.opentofu.org/tofu/api.json) |
@@ -995,7 +994,7 @@ COMMIT;
 
 Upgrade to chart 0.16.2 (Stackweaver 5.109.17) first, if you run an earlier chart: it is a required intermediate upgrade. That release gives the old `<release>-runner` and `<release>-ansible-runner` pods a termination grace above their drain grace, which the upgrade to one launcher relies on, because Helm deletes those Deployments and their pods stop with their own spec. Skipping it stops them after 30 seconds, and the Ansible jobs and applies running at that moment are lost.
 
-A launcher drains for up to `RUNNER_DRAIN_GRACE` (5 minutes by default) and then stops the jobs still running. To let longer jobs finish across an upgrade, raise `RUNNER_DRAIN_GRACE` in `launcher.env` and keep `launcher.terminationGracePeriodSeconds` above it plus the 60-second kill grace.
+A launcher drains for up to `RUNNER_DRAIN_GRACE` (5 minutes by default) and then stops the jobs still running. To let longer jobs finish across an upgrade, raise `RUNNER_DRAIN_GRACE` in `launcher.env` and keep `launcher.terminationGracePeriodSeconds` above it plus the 150-second stop grace.
 
 ### Deprecated launcher values
 
